@@ -1,0 +1,18 @@
+{% load ui %}<div class="p-5">
+  <div class="flex justify-between items-start mb-3"><div><h3 class="text-xl font-extrabold">{{ session.table.label }} · combined bill</h3><p class="text-sm muted">Opened {{ session.opened_at|time:"H:i" }} · {{ orders|length }} order(s)</p></div>
+    <button class="btn btn-ghost btn-icon" @click="modal=false" aria-label="Close">{% icon "x" 18 %}</button></div>
+  <div class="space-y-2 mb-4">{% for o in orders %}
+    <button class="card p-3 w-full flex justify-between text-left" hx-get="{% url 'dashboard:pos_checkout' o.pk %}" hx-target="#pos-checkout"><span>#{{ o.number }} {% badge o.payment_status o.get_payment_status_display %}</span><span class="tabular">{% money o.total %} · due {% money o.due_amount %}</span></button>
+  {% empty %}<p class="muted">No orders on this table.</p>{% endfor %}</div>
+  <div class="kv total"><span>Table due</span><span class="tabular text-[var(--accent)]">{% money due %}</span></div>
+  {% if due %}
+  <form class="mt-4" hx-post="{% url 'dashboard:pos_session_pay' session.pk %}" hx-swap="none">
+    <input type="hidden" name="idem" value="{{ idem }}">
+    {% include "dashboard/pos/partials/pay_form.html" with amount=due %}
+    <label class="check mt-3"><input type="checkbox" name="close" value="1" checked> Close table after payment</label>
+    <button class="btn btn-primary btn-lg btn-block mt-4">Pay table bill</button>
+  </form>
+  {% else %}
+  <form method="post" action="{% url 'dashboard:table_action' session.table_id 'close' %}" hx-post="{% url 'dashboard:table_action' session.table_id 'close' %}" hx-swap="none" class="mt-4">{% csrf_token %}<button class="btn btn-primary btn-block" @click="modal=false">Close table</button></form>
+  {% endif %}
+</div>

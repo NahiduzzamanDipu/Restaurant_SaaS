@@ -1,0 +1,20 @@
+{% extends "storefront/qr/base.html" %}{% load ui %}
+{% block page_title %}Order #{{ order.number }} · {{ restaurant.name }}{% endblock %}
+{% block body_attrs %}data-rt-url="/ws/order/{{ order.access_token }}/" data-rt-poll="8000"{% endblock %}
+{% block app %}
+<header class="qr-header border-b border-[var(--line)]"><div class="flex items-center gap-3 px-4 py-3">
+  {% if qr_key %}<a href="{% url 'storefront:qr_menu' qr_key %}" class="btn btn-ghost btn-icon -ml-2" aria-label="Back to menu">{% icon "chevron-left" 22 %}</a>{% endif %}
+  <div class="flex-1 min-w-0"><div class="font-extrabold truncate">{{ restaurant.name }}</div><div class="text-xs muted">{% if order.table %}Table {{ order.table.number }} · {% endif %}{{ order.branch.name }}</div></div>
+  <span class="inline-flex items-center gap-1.5 text-xs font-semibold muted"><span class="live-dot" data-rt-status></span><span data-rt-label>Live</span></span>
+</div></header>
+<div id="track" hx-get="{% url 'storefront:track' order.access_token %}?partial=1" hx-trigger="rt from:body throttle:500ms" hx-swap="innerHTML">
+  {% include "storefront/qr/partials/track_body.html" %}
+</div>
+{% endblock %}
+{% block scripts %}<script>
+document.addEventListener("rt", function (e) {
+  var d = e.detail || {};
+  if (d.data && d.data.message && d.type !== "poll") { toast(d.data.message, "success"); }
+  if (d.data && d.data.item_status === "ready" && navigator.vibrate) navigator.vibrate([120, 60, 120]);
+});
+</script>{% endblock %}

@@ -1,0 +1,31 @@
+{% load ui %}<div class="px-5 pb-3">
+<h2 class="text-xl font-extrabold">{{ item.display_name }}</h2>
+<div class="mt-1">{% badge item.status item.get_status_display %}</div>
+{% if state == "editable" and menu_item %}
+<form class="mt-4" hx-post="{% url 'storefront:track_item_update' order.access_token item.pk %}" hx-target="#track"
+      x-data="itemSheet({{ menu_item.effective_price|stringformat:'s' }}, {{ item.quantity }}, '{{ restaurant.currency_symbol }}')" @change="recalc()" x-init="recalc()">
+  {% with item=menu_item line=item %}
+  {% if item.variations.all %}<fieldset class="mb-4"><legend class="font-bold mb-2">Size</legend><div class="grid gap-2">{% for v in item.variations.all %}<label class="opt"><span class="flex items-center gap-3"><input type="radio" name="variation_id" value="{{ v.pk }}" data-price="{{ v.price }}" {% if v.pk == line.variation_id %}checked{% endif %} {% if not v.is_available %}disabled{% endif %}>{{ v.name }}</span><span class="tabular">{% money v.price %}</span></label>{% endfor %}</div></fieldset>{% endif %}
+  {% for g in item.addon_groups.all %}<fieldset class="mb-4" data-max="{{ g.effective_max }}" data-min="{{ g.effective_min }}" data-name="{{ g.name }}"><legend class="font-bold mb-2">{{ g.name }}{% if g.effective_min %} <span class="badge b-pending">Required</span>{% endif %}</legend><div class="grid gap-2">
+    {% for a in g.addons.all %}<label class="opt"><span class="flex items-center gap-3"><input type="{% if g.selection_type == 'single' %}radio{% else %}checkbox{% endif %}" name="addon_ids" value="{{ a.pk }}" data-price="{{ a.price }}" {% if a.pk in selected %}checked{% endif %} {% if not a.is_available %}disabled{% endif %}>{{ a.name }}</span><span class="tabular text-sm">{% if a.price %}+{% money a.price %}{% endif %}</span></label>{% endfor %}</div></fieldset>{% endfor %}
+  <label class="font-bold block mb-2" for="en">Special instructions</label><textarea id="en" class="textarea mb-4" name="notes" rows="2" maxlength="255">{{ line.notes }}</textarea>
+  {% endwith %}
+  <div class="flex items-center gap-3">
+    <div class="stepper"><button type="button" @click="qty=Math.max(1,qty-1); recalc()" aria-label="Decrease">−</button><span x-text="qty"></span><button type="button" @click="qty=Math.min(50,qty+1); recalc()" aria-label="Increase">+</button></div>
+    <input type="hidden" name="quantity" :value="qty">
+    <button class="btn btn-primary btn-lg flex-1" :disabled="!valid"><span x-text="valid ? 'Save changes · ' + fmt(total) : msg"></span></button>
+  </div>
+  <p class="text-xs muted mt-2">The kitchen sees your change immediately. Your bill is recalculated by the restaurant's system.</p>
+</form>
+{% elif state == "request" %}
+<p class="text-sm muted mt-3">{% if item.status == "preparing" %}The kitchen has already started this item, so it can't be changed directly.{% else %}The restaurant has confirmed this item.{% endif %} Send a request and the staff will approve or reply.</p>
+<form class="mt-4 space-y-3" hx-post="{% url 'storefront:track_item_request' order.access_token item.pk %}" hx-target="#track" x-data="{kind:'modify'}">
+  <div class="grid grid-cols-2 gap-2"><label class="opt"><span class="flex gap-2 items-center"><input type="radio" name="kind" value="modify" x-model="kind" checked> Change it</span></label><label class="opt"><span class="flex gap-2 items-center"><input type="radio" name="kind" value="cancel_item" x-model="kind"> Cancel it</span></label></div>
+  <div x-show="kind==='modify'"><label class="label" for="rq">New quantity (optional)</label><input id="rq" class="input" type="number" name="quantity" min="1" max="50" placeholder="{{ item.quantity }}"></div>
+  <div><label class="label" for="rm">Message</label><textarea id="rm" class="textarea" name="message" rows="2" maxlength="255" placeholder="e.g. please make it less spicy"></textarea></div>
+  <button class="btn btn-primary btn-lg btn-block">Send request</button>
+</form>
+{% else %}
+<p class="text-sm muted mt-3">This item is {{ item.get_status_display|lower }} and can no longer be changed. Call a staff member if something is wrong.</p>
+{% endif %}
+</div>

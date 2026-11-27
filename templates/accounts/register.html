@@ -1,0 +1,11 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Start your free trial · {{ PLATFORM_NAME }}{% endblock %}
+{% block card %}
+<h1 class="text-2xl font-extrabold tracking-tight">Create your restaurant</h1>
+<p class="muted mt-1 mb-6">{% if plan %}{{ plan.name }} plan · {{ plan.trial_days }}-day free trial.{% else %}Free trial, no card required.{% endif %} Setup takes about 10 minutes.</p>
+<form method="post" novalidate>{% csrf_token %}
+  {% include "components/form_fields.html" with grid="grid sm:grid-cols-2 gap-x-4" %}
+  <button class="btn btn-primary btn-lg btn-block mt-2">Create restaurant</button>
+</form>
+<p class="text-sm muted mt-6 text-center">Already registered? <a class="font-semibold text-[var(--brand)]" href="{% url 'accounts:login' %}">Sign in</a></p>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "dashboard/base.html" %}
+{% block page_title %}Notifications{% endblock %}
+{% block content %}
+<div class="page-head"><h1 class="page-title">Notifications</h1>
+  <button class="btn" hx-post="{% url 'dashboard:notifications_read' %}" hx-swap="none" hx-on::after-request="location.reload()">Mark all read</button></div>
+<div class="card">{% include "dashboard/partials/notification_list.html" %}</div>
+{% endblock %}

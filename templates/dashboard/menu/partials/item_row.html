@@ -1,0 +1,17 @@
+{% load ui %}<tr id="item-{{ item.pk }}">
+  <td><div class="flex items-center gap-3">
+    {% if item.image %}<img src="{{ item.image.url }}" alt="" class="w-11 h-11 rounded-lg object-cover">{% else %}<div class="food-ph w-11 h-11 rounded-lg">{{ item.name|first }}</div>{% endif %}
+    <div><a class="font-semibold" href="{% url 'dashboard:item_edit' item.pk %}">{{ item.name }}</a>{% if item.name_bn %}<div class="text-xs muted bn">{{ item.name_bn }}</div>{% endif %}{% if item.track_stock %}<div class="text-xs muted">{{ item.stock_qty }} portions left</div>{% endif %}</div></div></td>
+  <td class="text-sm">{{ item.category.name }}</td>
+  <td class="num">{% if item.has_discount %}<s class="muted text-xs">{% money item.price %}</s> {% endif %}{% money item.effective_price %}</td>
+  <td><select class="select h-8 text-sm w-36" name="value" aria-label="Availability for {{ item.name }}" hx-post="{% url 'dashboard:item_quick' item.pk 'availability' %}" hx-target="#item-{{ item.pk }}" hx-swap="outerHTML">
+    {% for v, l in availability %}<option value="{{ v }}" {% if item.availability == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+  <td class="whitespace-nowrap">
+    <button class="badge plain {% if item.is_featured %}b-active{% endif %}" hx-post="{% url 'dashboard:item_quick' item.pk 'is_featured' %}" hx-target="#item-{{ item.pk }}" hx-swap="outerHTML">Featured</button>
+    <button class="badge plain {% if item.is_recommended %}b-active{% endif %}" hx-post="{% url 'dashboard:item_quick' item.pk 'is_recommended' %}" hx-target="#item-{{ item.pk }}" hx-swap="outerHTML">Recommended</button>
+    <button class="badge plain {% if item.is_popular %}b-active{% endif %}" hx-post="{% url 'dashboard:item_quick' item.pk 'is_popular' %}" hx-target="#item-{{ item.pk }}" hx-swap="outerHTML">Popular</button></td>
+  <td class="text-sm">{{ item.resolve_station|default:"Default" }}</td>
+  <td class="text-right whitespace-nowrap"><a class="btn btn-sm" href="{% url 'dashboard:item_edit' item.pk %}">{% icon "edit" 14 %} Edit</a>
+    <form class="inline" method="post" action="{% url 'dashboard:item_quick' item.pk 'duplicate' %}">{% csrf_token %}<button class="btn btn-sm" aria-label="Duplicate">Copy</button></form>
+    <form class="inline" method="post" action="{% url 'dashboard:item_quick' item.pk 'delete' %}" onsubmit="return confirm('Delete {{ item.name|escapejs }}?')">{% csrf_token %}<button class="btn btn-sm btn-danger" aria-label="Delete">{% icon "trash" 14 %}</button></form></td>
+</tr>

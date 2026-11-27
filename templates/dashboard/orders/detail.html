@@ -1,0 +1,14 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Order #{{ order.number }}{% endblock %}
+{% block content %}
+<div x-data="{picker:false}">
+<div id="order-body" hx-get="{% url 'dashboard:order_detail' order.pk %}?partial=1" hx-trigger="order-changed from:body, rt[detail.order&&detail.order.id=={{ order.pk }}] from:body delay:250ms" hx-swap="innerHTML">
+  {% include "dashboard/orders/partials/detail_body.html" %}
+</div>
+<div class="overlay" x-show="picker" x-cloak @click="picker=false"></div>
+<div class="drawer" x-show="picker" x-cloak x-transition.opacity @close-picker.window="picker=false">
+  <div class="card-head sticky top-0 bg-[var(--surface)] z-10"><h2 class="card-title">Add items to #{{ order.number }}</h2><button class="btn btn-ghost btn-icon" @click="picker=false" aria-label="Close">{% icon "x" 18 %}</button></div>
+  <div id="picker" class="p-4"></div>
+</div>
+</div>
+{% endblock %}

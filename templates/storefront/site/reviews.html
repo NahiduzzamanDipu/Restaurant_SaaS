@@ -1,0 +1,11 @@
+{% extends "storefront/site/base.html" %}
+{% block page_title %}Reviews · {{ restaurant.name }}{% endblock %}
+{% block content %}
+<section class="container mt-8 max-w-3xl">
+  <h1 class="h-display">Reviews</h1>{% if rating.n %}<p class="muted mt-2"><span class="stars">★</span> {{ rating.avg|floatformat:1 }} average from {{ rating.n }} guest{{ rating.n|pluralize }}</p>{% endif %}
+  <div class="space-y-3 mt-6">{% for r in reviews %}<article class="card card-pad"><div class="flex justify-between"><span class="stars">{% for i in "12345" %}{% if forloop.counter <= r.rating %}★{% else %}☆{% endif %}{% endfor %}</span><span class="text-sm muted">{{ r.created_at|date:"d M Y" }}</span></div>
+    <p class="mt-2">{{ r.comment|default:"(no comment)" }}</p><div class="text-sm muted mt-1">— {{ r.display_name }}</div>
+    {% if r.response %}<div class="mt-3 p-3 rounded-xl text-sm" style="background:var(--surface-2)"><strong>{{ restaurant.name }}:</strong> {{ r.response }}</div>{% endif %}</article>
+  {% empty %}{% include "components/empty.html" with title="No reviews yet" text="Dine with us and share your experience from your order page." icon_name="star" %}{% endfor %}</div>
+</section>
+{% endblock %}

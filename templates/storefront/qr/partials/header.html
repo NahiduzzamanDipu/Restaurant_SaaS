@@ -1,0 +1,8 @@
+{% load ui %}<div class="flex items-center gap-3 px-4 pt-3 pb-2">
+  {% if back %}<a href="{{ back }}" class="btn btn-ghost btn-icon -ml-2" aria-label="Back">{% icon "chevron-left" 22 %}</a>{% endif %}
+  {% if restaurant.logo %}<img src="{{ restaurant.logo.url }}" alt="" class="w-10 h-10 rounded-xl object-cover">{% else %}<span class="w-10 h-10 rounded-xl grid place-items-center text-white font-extrabold" style="background:var(--brand)">{{ restaurant.name|initials }}</span>{% endif %}
+  <div class="min-w-0 flex-1"><div class="font-extrabold truncate leading-tight">{{ restaurant.name }}</div>
+    <div class="text-xs muted truncate">{{ ctx.branch.name }}{% if ctx.table %} · <span class="font-bold text-[var(--ink)]">Table {{ ctx.table.number }}</span>{% elif ctx.mode == "online" %} · Takeaway & delivery{% endif %}</div></div>
+  {% if ctx.mode == "qr" and not back %}<button class="btn btn-sm" @click="svc=true" aria-label="Call staff">{% icon "hand" 16 %} Staff</button>{% endif %}
+  {% if ctx.mode == "online" %}<a class="btn btn-sm btn-ghost" href="{% url 'storefront:account' restaurant.slug %}" aria-label="Account">{% icon "staff" 18 %}</a>{% endif %}
+</div>

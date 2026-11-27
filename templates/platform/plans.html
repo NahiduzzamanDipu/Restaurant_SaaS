@@ -1,0 +1,8 @@
+{% extends "platform/base.html" %}{% load ui %}
+{% block page_title %}Plans{% endblock %}
+{% block content %}{% with currency_symbol="৳" %}
+<div class="page-head"><div><h1 class="page-title">Subscription plans</h1><p class="page-sub">Database-driven: prices, limits and features apply instantly.</p></div><a class="btn btn-primary" href="{% url 'platform:plan_create' %}">{% icon "plus" 16 %} New plan</a></div>
+<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Plan</th><th class="num">Monthly</th><th class="num">Annual</th><th>Trial</th><th>Limits</th><th>Features</th><th class="num">Tenants</th><th></th></tr></thead><tbody>
+{% for p in plans %}<tr><td class="font-semibold">{{ p.name }}{% if p.is_default %} <span class="badge b-active">Default</span>{% endif %}{% if not p.is_active %} <span class="badge b-draft">Inactive</span>{% endif %}</td><td class="num">{% money p.monthly_price %}</td><td class="num">{% money p.annual_price %}</td><td>{{ p.trial_days }}d</td>
+<td class="text-xs">{{ p.branch_limit }} br · {{ p.staff_limit }} staff · {{ p.table_limit }} tables · {{ p.menu_item_limit }} items</td><td class="text-xs">{{ p.features|join:", " }}</td><td class="num">{{ p.n }}</td><td><a class="btn btn-sm" href="{% url 'platform:plan_edit' p.pk %}">Edit</a></td></tr>{% endfor %}</tbody></table></div></div>
+{% endwith %}{% endblock %}

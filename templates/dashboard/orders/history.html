@@ -1,0 +1,27 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Order history{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Order history</h1><p class="page-sub">Search and filter every order at {{ current_branch.name }}.</p></div>
+  {% if current_membership|can:"reports.view" %}<a class="btn" href="{% url 'dashboard:reports_export' 'orders' %}?start={{ request.GET.start }}&end={{ request.GET.end }}">{% icon "download" 16 %} Export CSV</a>{% endif %}</div>
+<form class="card card-pad mb-4 grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3 items-end" method="get">
+  <div class="col-span-2"><label class="label" for="q">Search</label><input id="q" class="input" name="q" value="{{ request.GET.q }}" placeholder="Order #, phone, name, table"></div>
+  <div><label class="label" for="st">Status</label><select id="st" class="select" name="status"><option value="">Any</option>{% for v, l in statuses %}<option value="{{ v }}" {% if request.GET.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div><label class="label" for="pay">Payment</label><select id="pay" class="select" name="payment"><option value="">Any</option>{% for v, l in payments %}<option value="{{ v }}" {% if request.GET.payment == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div><label class="label" for="src">Source</label><select id="src" class="select" name="source"><option value="">Any</option>{% for v, l in sources %}<option value="{{ v }}" {% if request.GET.source == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div><label class="label" for="s">From</label><input id="s" class="input" type="date" name="start" value="{{ request.GET.start }}"></div>
+  <div><label class="label" for="e">To</label><input id="e" class="input" type="date" name="end" value="{{ request.GET.end }}"></div>
+  <div class="col-span-2 md:col-span-4 xl:col-span-7 flex gap-2"><button class="btn btn-primary">Apply filters</button><a class="btn btn-ghost" href="?">Reset</a></div>
+</form>
+<div class="card">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Order</th><th>Date</th><th>Table / type</th><th>Source</th><th>Status</th><th>Payment</th><th class="num">Total</th><th class="num">Due</th></tr></thead>
+    <tbody>{% for o in page_obj %}<tr class="cursor-pointer" onclick="location='{% url 'dashboard:order_detail' o.pk %}'">
+      <td class="font-bold"><a href="{% url 'dashboard:order_detail' o.pk %}">#{{ o.number }}</a></td><td>{{ o.created_at|date:"d M, H:i" }}</td>
+      <td>{% if o.table %}Table {{ o.table.number }}{% else %}{{ o.get_order_type_display }}{% endif %}</td><td>{{ o.get_source_display }}</td>
+      <td>{% badge o.status o.get_status_display %}</td><td>{% badge o.payment_status o.get_payment_status_display %}</td>
+      <td class="num">{% money o.total %}</td><td class="num">{% if o.due_amount %}{% money o.due_amount %}{% else %}—{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="8">{% include "components/empty.html" with title="No orders match" text="Adjust the filters or date range." icon_name="orders" %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "components/pagination.html" %}
+</div>
+{% endblock %}

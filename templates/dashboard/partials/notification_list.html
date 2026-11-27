@@ -1,0 +1,6 @@
+{% load ui %}{% for n in items %}
+<a href="{{ n.link|default:'#' }}" class="flex gap-3 px-4 py-3 border-b border-[var(--line)] hover:bg-[var(--surface)] {% if n.pk not in read %}bg-[#FFFCF7]{% endif %}">
+  <span class="mt-1 w-2 h-2 rounded-full flex-none" style="background:{% if n.level == 'danger' %}var(--bad){% elif n.level == 'warning' %}var(--accent){% elif n.level == 'success' %}var(--ok){% else %}var(--info){% endif %}"></span>
+  <span class="min-w-0"><span class="block text-sm font-semibold">{{ n.title }}</span>{% if n.body %}<span class="block text-sm muted truncate">{{ n.body }}</span>{% endif %}<span class="block text-xs muted mt-0.5">{{ n.created_at|timesince }} ago</span></span>
+</a>
+{% empty %}{% include "components/empty.html" with title="You're all caught up" icon_name="bell" %}{% endfor %}

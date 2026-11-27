@@ -1,0 +1,31 @@
+{% extends "platform/base.html" %}{% load ui %}
+{% block page_title %}{{ r.name }}{% endblock %}
+{% block content %}{% with currency_symbol="৳" %}
+<div class="page-head"><div><a class="text-sm muted" href="{% url 'platform:restaurants' %}">← Restaurants</a><h1 class="page-title">{{ r.name }} {% badge r.status r.get_status_display %}</h1><p class="page-sub">{{ r.owner.email }} · {{ r.get_restaurant_type_display }} · joined {{ r.created_at|date:"d M Y" }}{% if r.suspended_reason %} · {{ r.suspended_reason }}{% endif %}</p></div>
+  <div class="flex gap-2"><a class="btn" href="{% url 'storefront:home' r.slug %}" target="_blank">Website</a>
+    {% if r.status == "suspended" %}<form method="post" action="{% url 'platform:restaurant_action' r.pk 'activate' %}">{% csrf_token %}<button class="btn btn-primary">Reactivate</button></form>
+    {% else %}<form method="post" action="{% url 'platform:restaurant_action' r.pk 'suspend' %}" onsubmit="this.reason.value=prompt('Reason for suspension')||'';return !!this.reason.value">{% csrf_token %}<input type="hidden" name="reason"><button class="btn btn-danger">Suspend</button></form>{% endif %}</div></div>
+<div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+  {% for k, v in usage.items %}<div class="card stat"><div class="stat-label">{{ k|cut:"_"|capfirst }}</div><div class="stat-value">{{ v }}</div></div>{% endfor %}
+</div>
+<div class="grid lg:grid-cols-3 gap-4">
+  <div class="card card-pad"><h2 class="card-title mb-2">Subscription</h2>
+    {% if sub %}<div class="kv"><span class="muted">Plan</span><span>{{ sub.plan.name }}</span></div><div class="kv"><span class="muted">Status</span><span>{% badge sub.status sub.get_status_display %}</span></div><div class="kv"><span class="muted">Period end</span><span>{{ sub.current_period_end|date:"d M Y" }}</span></div>{% if sub.custom_limits %}<div class="text-xs muted">Custom limits: {{ sub.custom_limits }}</div>{% endif %}{% endif %}
+    <form method="post" action="{% url 'platform:restaurant_action' r.pk 'plan' %}" class="space-y-2 mt-3">{% csrf_token %}
+      <select class="select" name="plan" aria-label="Plan">{% for p in plans %}<option value="{{ p.pk }}" {% if sub.plan_id == p.pk %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+      <select class="select" name="status" aria-label="Status"><option value="">Keep status</option><option value="trial">Trial</option><option value="active">Active</option><option value="past_due">Past due</option><option value="expired">Expired</option></select>
+      <input class="input" name="extend_days" type="number" min="1" placeholder="Extend period by days" aria-label="Extend days">
+      <div class="grid grid-cols-2 gap-2"><input class="input" name="branch_limit" type="number" placeholder="Branch limit"><input class="input" name="staff_limit" type="number" placeholder="Staff limit"><input class="input" name="table_limit" type="number" placeholder="Table limit"><input class="input" name="menu_item_limit" type="number" placeholder="Item limit"></div>
+      <button class="btn btn-primary btn-block">Update subscription</button></form>
+    <form method="post" action="{% url 'platform:restaurant_action' r.pk 'invoice' %}" class="mt-2">{% csrf_token %}<button class="btn btn-block">Issue invoice</button></form>
+  </div>
+  <div class="card lg:col-span-2"><div class="card-head"><h2 class="card-title">Invoices</h2><span class="text-sm muted">{{ orders.n }} orders · {% money orders.total|default:0 %} GMV</span></div>
+    <div class="table-wrap"><table class="table"><tbody>{% for i in invoices %}<tr><td>{{ i.number }}</td><td>{{ i.plan.name }}</td><td>{% badge i.status i.get_status_display %}</td><td class="num">{% money i.amount %}</td><td class="text-sm">{{ i.transaction_id|default:"" }}</td>
+      <td class="text-right">{% if i.status != "paid" and i.status != "void" %}<form class="inline" method="post" action="{% url 'platform:invoice_action' i.pk 'paid' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><input type="hidden" name="method" value="{{ i.payment_method|default:'manual' }}"><button class="btn btn-sm btn-primary">Mark paid</button></form>
+      <form class="inline" method="post" action="{% url 'platform:invoice_action' i.pk 'void' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-sm">Void</button></form>{% endif %}</td></tr>
+    {% empty %}<tr><td class="muted">No invoices.</td></tr>{% endfor %}</tbody></table></div>
+    <div class="card-head border-t"><h2 class="card-title">Branches</h2></div><div class="card-pad text-sm space-y-1">{% for b in branches %}<div>{{ b.name }} · {{ b.city }} {% if not b.is_active %}<span class="badge b-draft">Inactive</span>{% endif %}</div>{% endfor %}</div>
+    <div class="card-head border-t"><h2 class="card-title">Recent activity</h2></div><div class="card-pad text-sm space-y-1">{% for a in activity %}<div>{{ a.action }} <span class="muted">· {{ a.user.display_name|default:"system" }} · {{ a.created_at|timesince }} ago</span></div>{% empty %}<p class="muted">None.</p>{% endfor %}</div>
+  </div>
+</div>
+{% endwith %}{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}{% if object %}Edit{% else %}New{% endif %} {{ crud.singular|lower }}{% endblock %}
+{% block content %}
+{% if back_url %}{% url back_url as back %}{% else %}{% url 'dashboard:'|add:crud.slug|add:'_list' as back %}{% endif %}
+<div class="page-head">
+  <div><a href="{{ back }}" class="text-sm muted inline-flex items-center gap-1">{% icon "chevron-left" 14 %} {{ crud.title }}</a>
+  <h1 class="page-title mt-1">{% if object %}{{ object }}{% else %}New {{ crud.singular|lower }}{% endif %}</h1></div>
+</div>
+<form method="post" enctype="multipart/form-data" class="card card-pad max-w-4xl" novalidate>{% csrf_token %}
+  {% if masked %}<div class="alert alert-info mb-4">Stored credentials: {% for k, v in masked.items %}<code>{{ k }}={{ v }}</code> {% empty %}none{% endfor %}. Secrets are encrypted and never displayed.</div>{% endif %}
+  {% include "components/form_fields.html" %}
+  <div class="flex gap-2 pt-2 border-t border-[var(--line)] mt-2">
+    <button class="btn btn-primary">Save</button><a class="btn" href="{{ back }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

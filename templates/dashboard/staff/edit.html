@@ -1,0 +1,14 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}{{ m.user.display_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="text-sm muted" href="{% url 'dashboard:staff' %}">← Staff</a><h1 class="page-title">{{ m.user.display_name }}</h1><p class="page-sub">{{ m.user.email }} · {{ m.user.phone }}</p></div></div>
+<div class="grid lg:grid-cols-3 gap-4">
+  <form method="post" class="card card-pad lg:col-span-2">{% csrf_token %}{% include "components/form_fields.html" %}<button class="btn btn-primary">Save</button></form>
+  <div class="space-y-4">
+    <div class="card"><div class="card-head"><h2 class="card-title">Permissions</h2></div><div class="card-pad flex flex-wrap gap-1">{% for p in m.permissions|dictsort:0 %}<span class="badge plain">{{ p }}</span>{% endfor %}</div></div>
+    <div class="card"><div class="card-head"><h2 class="card-title">Shifts</h2></div><div class="card-pad space-y-1 text-sm">{% for s in shifts %}<div class="flex justify-between"><span>{{ s.clock_in|date:"d M H:i" }}–{{ s.clock_out|date:"H:i"|default:"now" }}</span><span>{{ s.hours|default:"" }}{% if s.hours %}h{% endif %}</span></div>{% empty %}<p class="muted">No shifts.</p>{% endfor %}</div></div>
+    <div class="card"><div class="card-head"><h2 class="card-title">Login history</h2></div><div class="card-pad space-y-1 text-sm">{% for h in history %}<div class="flex justify-between"><span>{{ h.created_at|date:"d M H:i" }}</span><span class="muted">{{ h.ip_address }} {% if not h.success %}✗{% endif %}</span></div>{% empty %}<p class="muted">No sign-ins yet.</p>{% endfor %}</div></div>
+    <div class="card"><div class="card-head"><h2 class="card-title">Activity</h2></div><div class="card-pad space-y-1 text-sm">{% for a in activity %}<div>{{ a.action }} <span class="muted">· {{ a.object_repr|truncatechars:30 }} · {{ a.created_at|timesince }} ago</span></div>{% empty %}<p class="muted">No activity.</p>{% endfor %}</div></div>
+  </div>
+</div>
+{% endblock %}

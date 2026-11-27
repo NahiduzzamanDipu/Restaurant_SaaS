@@ -1,0 +1,7 @@
+{% extends "storefront/qr/base.html" %}{% load ui %}
+{% block app %}
+<header class="qr-header border-b border-[var(--line)]">{% include "storefront/qr/partials/header.html" with back=ctx.urls.menu %}</header>
+<div class="p-4 space-y-2"><h1 class="text-2xl font-extrabold mb-2">Your orders</h1>
+{% for o in orders %}<a class="card p-4 flex justify-between items-center" href="{% url 'storefront:track' o.access_token %}"><span><span class="font-extrabold">#{{ o.number }}</span> <span class="text-sm muted">{{ o.created_at|time:"g:i A" }}</span><br>{% badge o.status o.get_status_display %}</span><span class="font-bold">{% money o.total %}</span></a>
+{% empty %}<div class="card">{% include "components/empty.html" with title="No orders from this device yet" action_url=ctx.urls.menu action_label="Browse menu" icon_name="orders" %}</div>{% endfor %}</div>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "dashboard/base.html" %}
+{% block page_title %}Option group{% endblock %}
+{% block content %}
+<div class="page-head"><div><a href="{% url 'dashboard:addon_groups' %}" class="text-sm muted">← Option groups</a><h1 class="page-title">{% if object %}{{ object.name }}{% else %}New option group{% endif %}</h1></div>
+  {% if object %}<form method="post" action="{% url 'dashboard:addon_group_delete' object.pk %}" onsubmit="return confirm('Delete this option group?')">{% csrf_token %}<button class="btn btn-danger">Delete</button></form>{% endif %}</div>
+<form method="post" class="card card-pad max-w-4xl" novalidate>{% csrf_token %}
+  {% include "components/form_fields.html" %}
+  <h2 class="card-title mt-2 mb-2">Options</h2>
+  {{ formset.management_form }}
+  <div class="table-wrap"><table class="table"><thead><tr><th>Name</th><th>Bengali</th><th>Price</th><th>Available</th><th>Default</th><th>Order</th><th>Delete</th></tr></thead><tbody>
+  {% for f in formset %}<tr>{{ f.id }}<td class="form-field !mb-0">{{ f.name }}{{ f.name.errors }}</td><td class="form-field !mb-0">{{ f.name_bn }}</td><td class="form-field !mb-0 w-28">{{ f.price }}</td><td>{{ f.is_available }}</td><td>{{ f.is_default }}</td><td class="form-field !mb-0 w-20">{{ f.sort_order }}</td><td>{% if f.instance.pk %}{{ f.DELETE }}{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="text-sm muted mt-2">Save to get more blank rows.</p>
+  <div class="flex gap-2 mt-4"><button class="btn btn-primary">Save</button><a class="btn" href="{% url 'dashboard:addon_groups' %}">Cancel</a></div>
+</form>
+{% endblock %}

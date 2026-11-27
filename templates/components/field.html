@@ -1,0 +1,15 @@
+{% load ui %}{% with ft=field|field_type %}
+<div class="form-field{% if field.errors %} has-error{% endif %}">
+  {% if ft == "CheckboxInput" %}
+    <label class="check">{{ field }} <span><strong class="font-semibold">{{ field.label }}</strong>{% if field.help_text %}<span class="help block">{{ field.help_text }}</span>{% endif %}</span></label>
+  {% elif ft == "CheckboxSelectMultiple" %}
+    <span class="label">{{ field.label }}</span>
+    <div class="flex flex-wrap gap-2">{% for cb in field %}<label class="chip gap-2 cursor-pointer">{{ cb.tag }} {{ cb.choice_label }}</label>{% endfor %}</div>
+    {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+  {% else %}
+    <label class="label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-[var(--bad)]">*</span>{% endif %}</label>
+    {{ field }}
+    {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+  {% endif %}
+  {{ field.errors }}
+</div>{% endwith %}

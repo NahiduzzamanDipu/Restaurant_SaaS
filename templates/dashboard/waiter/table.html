@@ -1,0 +1,52 @@
+{% extends "dashboard/waiter/base.html" %}{% load ui %}
+{% block title %}{{ table.label }}{% endblock %}
+{% block back %}<a href="{% url 'dashboard:waiter' %}" class="btn btn-ghost btn-icon" aria-label="Back">{% icon "chevron-left" 20 %}</a><span class="font-extrabold">{{ table.label }}</span> {% badge table.status table.get_status_display %}{% endblock %}
+{% block content %}
+<div class="p-4 space-y-4" x-data="{add:false, opts:false, tab:''}">
+  {% if not session %}
+  <form method="post" action="{% url 'dashboard:waiter_action' table.pk 'open' %}" class="card card-pad">{% csrf_token %}
+    <label class="label">Guests</label><input class="input mb-3" type="number" name="guests" min="1" max="30" value="2">
+    <button class="btn btn-primary btn-block btn-lg">Open table</button></form>
+  {% if table.status == "cleaning" %}<form method="post" action="{% url 'dashboard:waiter_action' table.pk 'cleaned' %}">{% csrf_token %}<button class="btn btn-block">Mark cleaned</button></form>{% endif %}
+  {% else %}
+  <div class="grid grid-cols-2 gap-2">
+    <button class="btn btn-primary btn-lg" @click="add=true">{% icon "plus" 18 %} Add food</button>
+    <form method="post" action="{% url 'dashboard:waiter_action' table.pk 'serve' %}">{% csrf_token %}<button class="btn btn-lg btn-block">Serve ready</button></form>
+    <form method="post" action="{% url 'dashboard:waiter_action' table.pk 'bill' %}">{% csrf_token %}<button class="btn btn-lg btn-block btn-accent">Request bill</button></form>
+    <form method="post" action="{% url 'dashboard:waiter_action' table.pk 'call_manager' %}">{% csrf_token %}<button class="btn btn-lg btn-block">Call manager</button></form>
+  </div>
+  {% for o in orders %}
+  <div class="card"><div class="card-head"><span class="font-bold">#{{ o.number }}</span>{% badge o.status o.get_status_display %}</div>
+    <div class="card-pad space-y-2">{% for it in o.items.all %}<div class="flex justify-between gap-2 text-sm {% if not it.is_live %}opacity-40 line-through{% endif %}"><span>{{ it.quantity }}× {{ it.display_name }}{% if it.notes %} <em class="muted">({{ it.notes }})</em>{% endif %}</span>{% badge it.status it.get_status_display %}</div>{% endfor %}</div></div>
+  {% empty %}<div class="card">{% include "components/empty.html" with title="No orders yet" text="Add food or wait for guests to order by QR." icon_name="orders" %}</div>{% endfor %}
+  <div class="card card-pad"><div class="kv total"><span>Due</span><span>{% money due %}</span></div></div>
+  <details class="card card-pad"><summary class="font-semibold cursor-pointer">Move / merge / close</summary>
+    <form method="post" action="{% url 'dashboard:waiter_action' table.pk 'transfer' %}" class="flex gap-2 mt-3">{% csrf_token %}<select class="select" name="to_table">{% for t in tables %}<option value="{{ t.pk }}">{{ t.label }} ({{ t.get_status_display }})</option>{% endfor %}</select><button class="btn">Move</button></form>
+    <form method="post" action="{% url 'dashboard:waiter_action' table.pk 'merge' %}" class="flex gap-2 mt-2">{% csrf_token %}<select class="select" name="to_table">{% for t in tables %}<option value="{{ t.pk }}">{{ t.label }}</option>{% endfor %}</select><button class="btn">Merge into</button></form>
+    <form method="post" action="{% url 'dashboard:waiter_action' table.pk 'close' %}" class="mt-2">{% csrf_token %}<button class="btn btn-danger btn-block">Close table (paid)</button></form>
+  </details>
+  <div class="overlay" x-show="add" x-cloak @click="add=false"></div>
+  <div class="sheet" x-show="add" x-cloak x-transition>
+    <div class="sheet-grip"></div>
+    <div class="px-4 pb-4">
+      <div id="waiter-picker" class="space-y-2" hx-get="{% url 'dashboard:pos_items' %}" hx-trigger="intersect once" hx-target="this"></div>
+      <div class="flex gap-2 overflow-x-auto py-2">{% for c in categories %}<button class="chip" hx-get="{% url 'dashboard:pos_items' %}?cat={{ c.pk }}" hx-target="#waiter-picker">{{ c.name }}</button>{% endfor %}</div>
+      <div id="pos-options"></div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script>
+/* Re-use POS item/option partials but post to the waiter endpoint. */
+document.body.addEventListener("htmx:configRequest", function (e) {
+  if (e.detail.path === "{% url 'dashboard:pos_cart' %}") {
+    e.detail.path = "{% url 'dashboard:waiter_action' table.pk 'order' %}";
+  }
+});
+document.body.addEventListener("htmx:beforeSwap", function (e) {
+  if (e.detail.requestConfig && e.detail.requestConfig.path === "{% url 'dashboard:waiter_action' table.pk 'order' %}") {
+    e.detail.shouldSwap = false; location.reload();
+  }
+});
+</script>{% endblock %}

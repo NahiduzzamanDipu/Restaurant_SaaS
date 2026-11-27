@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% load ui %}
+{% block brand_style %}<style>:root{--brand: {{ current_restaurant.brand_color|default:"#1F7A4D" }};}</style>{% endblock %}
+{% block body_attrs %}data-rt-url="/ws/staff/{{ current_branch.pk }}/" data-rt-poll="12000"{% endblock %}
+{% block body %}
+<div class="qr-app">
+  <header class="qr-header px-4 py-3 flex items-center gap-3 border-b border-[var(--line)]">
+    {% block back %}<a href="{% url 'accounts:post_login' %}" class="font-extrabold">{{ current_restaurant.name }}</a>{% endblock %}
+    <span class="live-dot ml-auto" data-rt-status></span>
+    <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="btn btn-sm btn-ghost" aria-label="Sign out">{% icon "logout" 16 %}</button></form>
+  </header>
+  {% block content %}{% endblock %}
+  <nav class="bottom-nav" aria-label="Waiter navigation">
+    <a href="{% url 'dashboard:waiter' %}" class="{% if request.resolver_match.url_name == 'waiter' %}active{% endif %}">{% icon "table" %}Tables</a>
+    <a href="{% url 'dashboard:service_requests' %}">{% icon "bell" %}Requests</a>
+    <a href="{% url 'dashboard:orders_live' %}">{% icon "live" %}Orders</a>
+    <a href="{% url 'accounts:account' %}">{% icon "staff" %}Me</a>
+  </nav>
+</div>
+{% endblock %}

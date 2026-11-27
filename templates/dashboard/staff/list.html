@@ -1,0 +1,15 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Staff{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Staff</h1><p class="page-sub">Roles control what each person can see and do – enforced on the server for every action.</p></div>
+  <a class="btn btn-primary" href="{% url 'dashboard:staff_create' %}">{% icon "plus" 16 %} Add staff</a></div>
+<div class="card table-wrap"><table class="table"><thead><tr><th>Name</th><th>Role</th><th>Branches</th><th>Status</th><th>On shift</th><th></th></tr></thead><tbody>
+{% for m in members %}<tr class="{% if not m.is_active %}opacity-50{% endif %}">
+  <td><div class="flex items-center gap-3"><span class="avatar">{{ m.user.display_name|initials }}</span><div><div class="font-semibold">{{ m.user.display_name }}</div><div class="text-xs muted">{{ m.user.email }}{% if m.job_title %} · {{ m.job_title }}{% endif %}</div></div></div></td>
+  <td>{{ m.get_role_display }}</td>
+  <td class="text-sm">{% if m.all_branches or m.role == "owner" or m.role == "admin" %}All branches{% else %}{{ m.branches.all|join:", "|default:"—" }}{% endif %}</td>
+  <td>{% if m.is_active %}<span class="badge b-active">Active</span>{% else %}<span class="badge b-draft">Inactive</span>{% endif %}</td>
+  <td>{% if m.pk in on_shift %}<span class="badge b-ok">Clocked in</span>{% else %}<span class="muted text-sm">—</span>{% endif %}</td>
+  <td class="text-right"><a class="btn btn-sm" href="{% url 'dashboard:staff_edit' m.pk %}">Manage</a></td></tr>
+{% endfor %}</tbody></table></div>
+{% endblock %}

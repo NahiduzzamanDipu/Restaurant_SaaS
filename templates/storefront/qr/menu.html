@@ -1,0 +1,31 @@
+{% extends "storefront/qr/base.html" %}{% load ui %}
+{% block page_title %}{{ restaurant.name }} · {% if ctx.table %}Table {{ ctx.table.number }}{% else %}Order online{% endif %}{% endblock %}
+{% block app %}
+<header class="qr-header">
+  {% include "storefront/qr/partials/header.html" %}
+  <div class="px-4 pb-1"><div class="relative"><span class="absolute left-3 top-1/2 -translate-y-1/2 muted">{% icon "search" 16 %}</span>
+    <input class="input pl-9 h-11 rounded-xl" type="search" name="q" value="{{ q }}" placeholder="Search dishes · খাবার খুঁজুন" aria-label="Search the menu"
+      hx-get="{{ ctx.urls.menu }}" hx-trigger="input changed delay:300ms, search" hx-target="#menu-list" hx-vals='{"partial":"1"}'></div></div>
+  <nav class="cat-bar" aria-label="Categories" x-data>{% for c, rows in cats %}<a class="chip" href="#c-{{ c.pk }}">{{ c.name }}</a>{% endfor %}</nav>
+</header>
+{% if my_active %}<a href="{% url 'storefront:track' my_active.0.access_token %}" class="mx-4 mt-2 flex items-center gap-3 rounded-2xl p-3 text-white" style="background:#1E1B18">
+  <span class="live-dot on"></span><span class="flex-1"><span class="font-bold">Order #{{ my_active.0.number }}</span> · {{ my_active.0.get_status_display }}</span><span class="text-sm font-semibold">Track {% icon "chevron-right" 14 %}</span></a>{% endif %}
+{% for p in promos %}<div class="mx-4 mt-3 rounded-2xl p-4" style="background:var(--accent-soft)"><div class="font-extrabold">{{ p.name }}</div><div class="text-sm ink-2">{{ p.description }}</div></div>{% endfor %}
+<div id="menu-list">{% include "storefront/qr/partials/menu_list.html" %}</div>
+<div id="cart-bar-wrap">{% include "storefront/qr/partials/cart_bar.html" %}</div>
+{% endblock %}
+{% block service_sheet %}{% if ctx.mode == "qr" %}
+<div class="sheet" x-show="svc" x-cloak x-transition role="dialog" aria-label="Call staff">
+  <div class="sheet-grip"></div>
+  <div class="px-5 pb-4"><h2 class="text-lg font-extrabold">How can we help?</h2><p class="text-sm muted mb-4">Table {{ ctx.table.number }} · staff are notified instantly</p>
+    <div class="grid grid-cols-2 gap-2">
+            <button class="btn btn-lg justify-start" hx-post="{{ ctx.urls.service }}" hx-vals='{"kind":"call_waiter"}' hx-swap="none" @click="svc=false">{% icon "hand" 18 %} Call waiter</button>
+      <button class="btn btn-lg justify-start" hx-post="{{ ctx.urls.service }}" hx-vals='{"kind":"water"}' hx-swap="none" @click="svc=false">Water · পানি</button>
+      <button class="btn btn-lg justify-start" hx-post="{{ ctx.urls.service }}" hx-vals='{"kind":"plate"}' hx-swap="none" @click="svc=false">Extra plate</button>
+      <button class="btn btn-lg justify-start" hx-post="{{ ctx.urls.service }}" hx-vals='{"kind":"cutlery"}' hx-swap="none" @click="svc=false">Cutlery</button>
+      <button class="btn btn-lg justify-start" hx-post="{{ ctx.urls.service }}" hx-vals='{"kind":"napkin"}' hx-swap="none" @click="svc=false">Napkins</button>
+      <button class="btn btn-lg justify-start btn-accent" hx-post="{{ ctx.urls.service }}" hx-vals='{"kind":"bill"}' hx-swap="none" @click="svc=false">{% icon "receipt" 18 %} Bill · বিল</button>
+    </div>
+    <form class="mt-3 flex gap-2" hx-post="{{ ctx.urls.service }}" hx-swap="none" @submit="svc=false"><input type="hidden" name="kind" value="other"><input class="input" name="note" maxlength="200" placeholder="Something else…" aria-label="Other request"><button class="btn">Send</button></form>
+  </div>
+</div>{% endif %}{% endblock %}

@@ -1,0 +1,39 @@
+{% load ui %}<div class="p-5">
+  <div class="flex justify-between items-start mb-3"><div><h3 class="text-xl font-extrabold">Order #{{ order.number }}</h3>
+    <p class="text-sm muted">{% if order.table %}Table {{ order.table.number }} · {% endif %}{{ order.get_order_type_display }} · {% badge order.status order.get_status_display %}</p></div>
+    <button class="btn btn-ghost btn-icon" @click="modal=false" aria-label="Close">{% icon "x" 18 %}</button></div>
+  <div class="max-h-48 overflow-y-auto border border-[var(--line)] rounded-xl p-3 mb-3">
+    {% for it in order.items.all %}{% if it.is_live %}<label class="flex justify-between text-sm py-1 gap-2">
+      <span>{% if split == "items" %}<input form="split-items" type="checkbox" name="items" value="{{ it.pk }}" {% if it.pk in selected %}checked{% endif %} class="mr-2 accent-[var(--brand)]">{% endif %}{{ it.quantity }}× {{ it.display_name }}</span><span class="tabular">{% money it.line_total %}</span></label>{% endif %}{% endfor %}
+  </div>
+  <div class="grid grid-cols-3 gap-2 text-center mb-4">
+    <div class="card p-2"><div class="text-xs muted">Total</div><div class="font-bold tabular">{% money order.total %}</div></div>
+    <div class="card p-2"><div class="text-xs muted">Paid</div><div class="font-bold tabular">{% money order.net_paid %}</div></div>
+    <div class="card p-2" style="border-color:var(--accent)"><div class="text-xs muted">Due</div><div class="font-extrabold tabular text-[var(--accent)]">{% money order.due_amount %}</div></div>
+  </div>
+  {% if order.due_amount %}
+  <div class="flex gap-2 mb-3">
+    <button class="chip {% if not split %}active{% endif %}" hx-get="{% url 'dashboard:pos_checkout' order.pk %}" hx-target="#pos-checkout">Full</button>
+    <button class="chip {% if split == 'equal' %}active{% endif %}" hx-get="{% url 'dashboard:pos_checkout' order.pk %}?split=equal&ways=2" hx-target="#pos-checkout">Split equally</button>
+    <button class="chip {% if split == 'items' %}active{% endif %}" hx-get="{% url 'dashboard:pos_checkout' order.pk %}?split=items" hx-target="#pos-checkout">Split by item</button>
+  </div>
+  {% if error %}<div class="alert alert-error mb-2">{{ error }}</div>{% endif %}
+  {% if split == "equal" %}
+    <form class="flex items-center gap-2 mb-3" hx-get="{% url 'dashboard:pos_checkout' order.pk %}" hx-target="#pos-checkout"><input type="hidden" name="split" value="equal"><label class="text-sm">Guests</label><input class="input w-20 h-9" type="number" min="2" max="20" name="ways" value="{{ ways }}"><button class="btn btn-sm">Update</button></form>
+    <p class="text-sm muted mb-2">Each share: {% for a in equal_amounts %}{% money a %}{% if not forloop.last %}, {% endif %}{% endfor %}. Record one payment per guest.</p>
+  {% elif split == "items" %}
+    <form id="split-items" class="mb-3" hx-get="{% url 'dashboard:pos_checkout' order.pk %}" hx-target="#pos-checkout"><input type="hidden" name="split" value="items"><button class="btn btn-sm">Calculate share for selected items</button></form>
+  {% endif %}
+  <form hx-post="{% url 'dashboard:pos_pay' order.pk %}" hx-swap="none">
+    <input type="hidden" name="idem" value="{{ idem }}">
+    {% if split == "items" %}{% for s in selected %}<input type="hidden" name="split_items" value="{{ s }}">{% endfor %}<input type="hidden" name="split_group" value="items-{{ idem|slice:':8' }}">{% endif %}
+    {% if split == "equal" %}{% include "dashboard/pos/partials/pay_form.html" with amount=equal_amounts.0 %}{% elif split == "items" and item_amount %}{% include "dashboard/pos/partials/pay_form.html" with amount=item_amount %}{% else %}{% include "dashboard/pos/partials/pay_form.html" with amount=order.due_amount %}{% endif %}
+    <button class="btn btn-primary btn-lg btn-block mt-4">{% icon "check" 18 %} Record payment</button>
+  </form>
+  {% else %}
+  <div class="alert alert-success">Fully paid.</div>
+  {% endif %}
+  {% if payments %}<div class="mt-4"><div class="text-xs font-bold muted mb-1">PAYMENTS</div>{% for p in payments %}<div class="flex justify-between text-sm"><span>{{ p.get_method_display }} {{ p.transaction_id|default:"" }} {% if p.change_given %}<span class="muted">(change {% money p.change_given %})</span>{% endif %}</span><span>{% money p.amount %}</span></div>{% endfor %}</div>{% endif %}
+  <div class="flex gap-2 mt-4"><a class="btn flex-1" target="_blank" href="{% url 'dashboard:order_receipt' order.pk %}">{% icon "print" 16 %} Print receipt</a>
+    <a class="btn flex-1" href="{% url 'dashboard:order_detail' order.pk %}">Order details</a></div>
+</div>

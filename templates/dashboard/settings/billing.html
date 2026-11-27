@@ -1,0 +1,32 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Subscription{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Subscription & billing</h1>
+  {% if sub %}<p class="page-sub">{{ sub.plan.name }} · {% badge sub.status sub.get_status_display %} {% if sub.days_left != None %}· {{ sub.days_left }} days left{% endif %}{% if sub.pending_plan %} · switches to {{ sub.pending_plan.name }} at period end{% endif %}{% if sub.cancel_at_period_end %} · ends at period end{% endif %}</p>{% endif %}</div>
+  {% if sub and sub.status != "trial" %}<div class="flex gap-2"><form method="post" action="{% url 'dashboard:billing_action' 'renew' %}">{% csrf_token %}<button class="btn">Create renewal invoice</button></form>
+    {% if not sub.cancel_at_period_end %}<form method="post" action="{% url 'dashboard:billing_action' 'cancel' %}" onsubmit="return confirm('Cancel at end of the current period?')">{% csrf_token %}<button class="btn btn-danger">Cancel subscription</button></form>{% endif %}</div>{% endif %}
+</div>
+<div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
+  <div class="card stat"><div class="stat-label">Branches</div><div class="stat-value">{{ usage.branches }}<span class="text-base muted">/{{ sub.plan.branch_limit }}</span></div></div>
+  <div class="card stat"><div class="stat-label">Staff</div><div class="stat-value">{{ usage.staff }}<span class="text-base muted">/{{ sub.plan.staff_limit }}</span></div></div>
+  <div class="card stat"><div class="stat-label">Tables</div><div class="stat-value">{{ usage.tables }}<span class="text-base muted">/{{ sub.plan.table_limit }}</span></div></div>
+  <div class="card stat"><div class="stat-label">Menu items</div><div class="stat-value">{{ usage.menu_items }}<span class="text-base muted">/{{ sub.plan.menu_item_limit }}</span></div></div>
+  <div class="card stat"><div class="stat-label">Orders this month</div><div class="stat-value">{{ usage.orders_this_month }}</div></div>
+</div>
+<div class="grid md:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">{% for p in plans %}
+<div class="card card-pad flex flex-col {% if sub.plan_id == p.pk %}!border-[var(--brand)] ring-2 ring-[var(--brand-soft)]{% endif %}">
+  <div class="font-extrabold text-lg">{{ p.name }}</div><p class="text-sm muted">{{ p.description }}</p>
+  <div class="mt-3"><span class="text-2xl font-extrabold">{% if p.monthly_price %}{% money p.monthly_price %}{% else %}Custom{% endif %}</span>{% if p.monthly_price %}<span class="muted">/mo</span>{% endif %}</div>
+  {% if p.annual_price %}<div class="text-xs muted">or {% money p.annual_price %}/year</div>{% endif %}
+  <ul class="text-sm mt-3 space-y-1 flex-1"><li>{{ p.branch_limit }} branch{{ p.branch_limit|pluralize:"es" }} · {{ p.staff_limit }} staff · {{ p.table_limit }} tables</li>{% for f in p.feature_labels %}<li class="flex gap-2">{% icon "check" 16 "text-[var(--brand)]" %}{{ f }}</li>{% endfor %}<li class="muted">Support: {{ p.support_level }}</li></ul>
+  {% if sub.plan_id == p.pk and sub.status != "trial" %}<span class="btn mt-4 is-disabled">Current plan</span>
+  {% else %}<form method="post" action="{% url 'dashboard:billing_action' 'change' %}" class="mt-4 flex gap-2">{% csrf_token %}<input type="hidden" name="plan" value="{{ p.pk }}"><select class="select h-10 w-28" name="cycle" aria-label="Billing cycle"><option value="monthly">Monthly</option>{% if p.annual_price %}<option value="annual">Annual</option>{% endif %}</select><button class="btn btn-primary flex-1">{% if sub.plan_id == p.pk %}Activate{% else %}Choose{% endif %}</button></form>{% endif %}
+</div>{% endfor %}</div>
+<div class="card"><div class="card-head"><h2 class="card-title">Invoices</h2></div>
+<div class="table-wrap"><table class="table"><thead><tr><th>Invoice</th><th>Plan</th><th>Period</th><th class="num">Amount</th><th>Status</th><th>Pay</th></tr></thead><tbody>
+{% for i in invoices %}<tr><td class="font-semibold">{{ i.number }}</td><td>{{ i.plan.name }} · {{ i.billing_cycle }}</td><td class="text-sm">{{ i.period_start|date:"d M Y" }} – {{ i.period_end|date:"d M Y" }}</td><td class="num">{% money i.amount %}</td><td>{% badge i.status i.get_status_display %}</td>
+<td>{% if i.status == "due" %}<form method="post" action="{% url 'dashboard:billing_action' 'pay' %}" class="flex gap-1">{% csrf_token %}<input type="hidden" name="invoice" value="{{ i.pk }}"><select class="select h-8 w-28 text-sm" name="method" aria-label="Payment method">{% for v, l in methods %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select><input class="input h-8 w-32" name="transaction_id" placeholder="Transaction ID" required aria-label="Transaction ID"><button class="btn btn-sm btn-primary">Submit</button></form>
+{% elif i.status == "pending" %}<span class="text-sm muted">Awaiting verification ({{ i.transaction_id }})</span>{% else %}—{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6">{% include "components/empty.html" with title="No invoices yet" icon_name="receipt" %}</td></tr>{% endfor %}</tbody></table></div>
+<p class="card-pad text-sm muted border-t border-[var(--line)]">Pay by bank transfer, bKash, Nagad or Rocket and enter the transaction ID – the platform team verifies it and activates your plan. Online card/gateway checkout activates once gateway credentials are configured.</p></div>
+{% endblock %}

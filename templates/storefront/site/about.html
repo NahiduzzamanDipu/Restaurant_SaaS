@@ -1,0 +1,13 @@
+{% extends "storefront/site/base.html" %}{% load ui %}
+{% block page_title %}About & locations · {{ restaurant.name }}{% endblock %}
+{% block content %}
+<section class="container mt-8 grid lg:grid-cols-2 gap-10">
+  <div><h1 class="h-display">About {{ restaurant.name }}</h1><p class="ink-2 mt-5 leading-relaxed whitespace-pre-line">{{ restaurant.description|default:restaurant.tagline }}</p>
+    <div class="mt-6 space-y-1 text-sm">{% if restaurant.phone %}<div class="flex gap-2">{% icon "phone" 16 %} {{ restaurant.phone }}</div>{% endif %}{% if restaurant.email %}<div class="flex gap-2">{% icon "mail" 16 %} {{ restaurant.email }}</div>{% endif %}</div></div>
+  <div class="space-y-4">{% for b in branches %}
+    <div class="card card-pad"><h2 class="font-bold text-lg">{{ b.name }}</h2><p class="muted text-sm">{{ b.address }}{% if b.city %}, {{ b.city }}{% endif %}</p>{% if b.phone %}<p class="text-sm mt-1">{{ b.phone }}</p>{% endif %}
+      <div class="grid grid-cols-2 gap-x-4 text-sm mt-3">{% for h in b.hours.all %}<span class="muted">{{ h.get_weekday_display }}</span><span>{% if h.is_closed %}Closed{% else %}{{ h.opens_at|time:"g:i A" }} – {{ h.closes_at|time:"g:i A" }}{% endif %}</span>{% endfor %}</div>
+      {% if b.latitude and b.longitude %}<a class="btn btn-sm mt-3" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query={{ b.latitude }},{{ b.longitude }}">{% icon "branch" 14 %} Directions</a>{% endif %}
+    </div>{% endfor %}</div>
+</section>
+{% endblock %}

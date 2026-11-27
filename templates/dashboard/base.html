@@ -1,0 +1,117 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}{% block page_title %}Dashboard{% endblock %} · {{ current_restaurant.name|default:PLATFORM_NAME }}{% endblock %}
+{% block brand_style %}<style>:root{--brand: {{ current_restaurant.brand_color|default:"#1F7A4D" }};}</style>{% endblock %}
+{% block body_attrs %}{% if current_branch %}data-rt-url="/ws/staff/{{ current_branch.pk }}/" data-rt-poll="15000"{% endif %} x-data="{nav:false, notif:false}"{% endblock %}
+{% block body %}{% with m=current_membership %}
+<div class="shell">
+  <aside class="sidebar" :class="nav && 'open'" aria-label="Main navigation">
+    <div class="brand">
+      {% if current_restaurant.logo %}<img src="{{ current_restaurant.logo.url }}" alt="" class="w-8 h-8 rounded-lg object-cover">{% else %}<span class="brand-mark">{{ current_restaurant.name|initials }}</span>{% endif %}
+      <span class="truncate">{{ current_restaurant.name }}</span>
+    </div>
+    {% with u=request.resolver_match.url_name %}
+    <nav>
+      {% if m|can:"dashboard.view" %}<a class="nav-link {% if u == 'home' %}active{% endif %}" href="{% url 'dashboard:home' %}">{% icon "home" %} Dashboard</a>{% endif %}
+      <div class="nav-group"><div class="nav-group-title">Service</div>
+        {% if m|can:"orders.view" %}
+        <a class="nav-link {% if u == 'orders_live' %}active{% endif %}" href="{% url 'dashboard:orders_live' %}">{% icon "live" %} Live orders</a>
+        <a class="nav-link {% if u == 'orders_history' or u == 'order_detail' %}active{% endif %}" href="{% url 'dashboard:orders_history' %}">{% icon "history" %} Order history</a>
+        {% endif %}
+        {% if m|can:"kitchen.use" %}<a class="nav-link" href="{% url 'dashboard:kitchen' %}">{% icon "kitchen" %} Kitchen display</a>{% endif %}
+        {% if m|can:"pos.use" %}<a class="nav-link {% if u == 'pos' %}active{% endif %}" href="{% url 'dashboard:pos' %}">{% icon "pos" %} Cashier / POS</a>{% endif %}
+        {% if m|can:"waiter.use" %}<a class="nav-link {% if 'waiter' in u %}active{% endif %}" href="{% url 'dashboard:waiter' %}">{% icon "hand" %} Waiter app</a>{% endif %}
+        {% if m|can:"tables.view" %}<a class="nav-link {% if 'table' in u %}active{% endif %}" href="{% url 'dashboard:tables' %}">{% icon "table" %} Tables & floor</a>{% endif %}
+        {% if m|can:"service_requests.handle" %}<a class="nav-link {% if u == 'service_requests' %}active{% endif %}" href="{% url 'dashboard:service_requests' %}">{% icon "bell" %} Service requests</a>{% endif %}
+        {% if m|can:"reservations.manage" %}<a class="nav-link {% if u == 'reservations' %}active{% endif %}" href="{% url 'dashboard:reservations' %}">{% icon "calendar" %} Reservations</a>{% endif %}
+      </div>
+      {% if m|can:"menu.manage" %}
+      <div class="nav-group"><div class="nav-group-title">Menu</div>
+        <a class="nav-link {% if u == 'items' or 'item_' in u %}active{% endif %}" href="{% url 'dashboard:items' %}">{% icon "menu" %} Menu items</a>
+        <a class="nav-link {% if 'categories' in u %}active{% endif %}" href="{% url 'dashboard:categories_list' %}">{% icon "tag" %} Categories</a>
+        <a class="nav-link {% if 'addon' in u %}active{% endif %}" href="{% url 'dashboard:addon_groups' %}">{% icon "layers" %} Variations & add-ons</a>
+        {% if m|can:"kitchen.manage" %}<a class="nav-link {% if 'stations' in u %}active{% endif %}" href="{% url 'dashboard:stations_list' %}">{% icon "kitchen" %} Kitchen stations</a>{% endif %}
+      </div>
+      {% endif %}
+      {% if m|can:"payments.manage" or m|can:"customers.view" or m|can:"promotions.manage" %}
+      <div class="nav-group"><div class="nav-group-title">Sales & guests</div>
+        {% if m|can:"payments.manage" %}<a class="nav-link {% if u == 'payments' %}active{% endif %}" href="{% url 'dashboard:payments' %}">{% icon "card" %} Payments & refunds</a>
+        <a class="nav-link {% if 'shift' in u %}active{% endif %}" href="{% url 'dashboard:shifts' %}">{% icon "wallet" %} Cash shifts</a>{% endif %}
+        {% if m|can:"customers.view" %}<a class="nav-link {% if 'customer' in u %}active{% endif %}" href="{% url 'dashboard:customers' %}">{% icon "users" %} Customers & loyalty</a>{% endif %}
+        {% if m|can:"promotions.manage" %}<a class="nav-link {% if 'promotions' in u %}active{% endif %}" href="{% url 'dashboard:promotions_list' %}">{% icon "megaphone" %} Promotions</a>
+        <a class="nav-link {% if 'coupons' in u %}active{% endif %}" href="{% url 'dashboard:coupons_list' %}">{% icon "gift" %} Coupons</a>{% endif %}
+        {% if m|can:"reviews.manage" %}<a class="nav-link {% if u == 'reviews' %}active{% endif %}" href="{% url 'dashboard:reviews' %}">{% icon "star" %} Reviews</a>{% endif %}
+      </div>
+      {% endif %}
+      {% if m|can:"inventory.manage" or m|can:"purchasing.manage" %}
+      <div class="nav-group"><div class="nav-group-title">Stock</div>
+        {% if m|can:"inventory.manage" %}<a class="nav-link {% if u == 'ingredients' or u == 'stock_history' %}active{% endif %}" href="{% url 'dashboard:ingredients' %}">{% icon "box" %} Inventory & recipes</a>{% endif %}
+        {% if m|can:"purchasing.manage" %}<a class="nav-link {% if 'suppliers' in u %}active{% endif %}" href="{% url 'dashboard:suppliers_list' %}">{% icon "truck" %} Suppliers</a>
+        <a class="nav-link {% if 'purchase' in u %}active{% endif %}" href="{% url 'dashboard:purchases' %}">{% icon "cart" %} Purchases</a>{% endif %}
+      </div>
+      {% endif %}
+      <div class="nav-group"><div class="nav-group-title">Business</div>
+        {% if m|can:"reports.view" %}<a class="nav-link {% if u == 'reports' %}active{% endif %}" href="{% url 'dashboard:reports' %}">{% icon "chart" %} Reports</a>{% endif %}
+        {% if m|can:"staff.manage" %}<a class="nav-link {% if 'staff' in u %}active{% endif %}" href="{% url 'dashboard:staff' %}">{% icon "staff" %} Staff</a>{% endif %}
+        {% if m|can:"branches.manage" %}<a class="nav-link {% if 'branch' in u %}active{% endif %}" href="{% url 'dashboard:branches_list' %}">{% icon "branch" %} Branches</a>{% endif %}
+        {% if m|can:"settings.manage" %}<a class="nav-link {% if u == 'website' %}active{% endif %}" href="{% url 'dashboard:website' %}">{% icon "globe" %} Website</a>
+        <a class="nav-link {% if u == 'notification_settings' %}active{% endif %}" href="{% url 'dashboard:notification_settings' %}">{% icon "bell" %} Notifications</a>{% endif %}
+        {% if m|can:"integrations.manage" %}<a class="nav-link {% if 'integration' in u or 'webhook' in u %}active{% endif %}" href="{% url 'dashboard:integrations' %}">{% icon "plug" %} Integrations & API</a>{% endif %}
+        {% if m|can:"settings.manage" %}<a class="nav-link {% if u == 'settings' or u == 'profile' %}active{% endif %}" href="{% url 'dashboard:settings' %}">{% icon "settings" %} Settings</a>{% endif %}
+        {% if m|can:"billing.manage" %}<a class="nav-link {% if u == 'billing' %}active{% endif %}" href="{% url 'dashboard:billing' %}">{% icon "receipt" %} Subscription</a>{% endif %}
+      </div>
+    </nav>
+    {% endwith %}
+  </aside>
+  <div class="overlay lg:hidden" x-show="nav" x-cloak @click="nav=false"></div>
+
+  <div class="min-w-0">
+    <header class="topbar">
+      <button class="btn btn-ghost btn-icon lg:hidden" @click="nav=true" aria-label="Open menu">{% icon "menu" 20 %}</button>
+      {% if current_branches|length > 1 %}
+      <form method="post" action="{% url 'dashboard:switch_branch' %}">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <label class="sr-only" for="branch-switch">Branch</label>
+        <select id="branch-switch" name="branch_id" class="select h-9 text-sm font-semibold" onchange="this.form.submit()">
+          {% for b in current_branches %}<option value="{{ b.pk }}" {% if b.pk == current_branch.pk %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+        </select>
+      </form>
+      {% elif current_branch %}<span class="font-semibold text-sm">{{ current_branch.name }}</span>{% endif %}
+      <div class="relative flex-1 max-w-md hidden sm:block" x-data="{open:false}" @click.outside="open=false">
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 muted">{% icon "search" 16 %}</span>
+        <input class="input h-9 pl-9 text-sm" type="search" name="q" placeholder="Search orders, customers, dishes…" aria-label="Search"
+               hx-get="{% url 'dashboard:search' %}" hx-trigger="input changed delay:300ms" hx-target="#search-results" @focus="open=true" @input="open=true">
+        <div id="search-results" x-show="open" x-cloak class="absolute left-0 right-0 mt-2 card shadow-lg z-30 max-h-96 overflow-auto"></div>
+      </div>
+      <div class="ml-auto flex items-center gap-2">
+        <span class="hidden md:inline-flex items-center gap-2 text-xs font-semibold muted"><span class="live-dot" data-rt-status></span><span data-rt-label>Connecting</span></span>
+        <div class="relative" @click.outside="notif=false">
+          <button class="btn btn-ghost btn-icon relative" aria-label="Notifications" @click="notif=!notif" hx-get="{% url 'dashboard:notifications' %}?partial=1" hx-target="#notif-list" hx-trigger="click">
+            {% icon "bell" 20 %}
+            <span data-notif-count hx-get="{% url 'dashboard:unread_count' %}" hx-trigger="load, every 60s, notifications-read from:body" class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] rounded-full text-[10px] font-bold text-white grid place-items-center px-1 empty:hidden" style="background:var(--accent)"></span>
+          </button>
+          <div x-show="notif" x-cloak class="absolute right-0 mt-2 w-[360px] max-w-[calc(100vw-2rem)] card shadow-lg z-40">
+            <div class="card-head"><span class="card-title">Notifications</span>
+              <button class="btn btn-sm btn-ghost" hx-post="{% url 'dashboard:notifications_read' %}" hx-swap="none">Mark all read</button></div>
+            <div id="notif-list" class="max-h-[420px] overflow-auto"><div class="p-4"><div class="skeleton h-10 mb-2"></div><div class="skeleton h-10"></div></div></div>
+            <a href="{% url 'dashboard:notifications' %}" class="block text-center text-sm font-semibold p-3 border-t border-[var(--line)]">View all</a>
+          </div>
+        </div>
+        <div class="relative" x-data="{open:false}" @click.outside="open=false">
+          <button class="flex items-center gap-2" @click="open=!open" aria-label="Account menu"><span class="avatar">{{ request.user.display_name|initials }}</span></button>
+          <div x-show="open" x-cloak class="absolute right-0 mt-2 w-60 card shadow-lg z-40 p-2">
+            <div class="px-2 py-2"><div class="font-semibold text-sm">{{ request.user.display_name }}</div><div class="text-xs muted">{{ m.get_role_display }}</div></div>
+            <a class="nav-link !text-[var(--ink)] hover:!bg-[var(--surface-2)]" href="{% url 'accounts:account' %}">{% icon "staff" 16 %} My account</a>
+            <a class="nav-link !text-[var(--ink)] hover:!bg-[var(--surface-2)]" href="{% url 'storefront:home' current_restaurant.slug %}" target="_blank" rel="noopener">{% icon "globe" 16 %} View website</a>
+            <form method="post" action="{% url 'dashboard:clock' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button name="dir" value="in" class="nav-link w-full !text-[var(--ink)] hover:!bg-[var(--surface-2)]">{% icon "clock" 16 %} Clock in</button>
+              <button name="dir" value="out" class="nav-link w-full !text-[var(--ink)] hover:!bg-[var(--surface-2)]">{% icon "clock" 16 %} Clock out</button></form>
+            <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="nav-link w-full !text-[var(--bad)] hover:!bg-[var(--bad-soft)]">{% icon "logout" 16 %} Sign out</button></form>
+          </div>
+        </div>
+      </div>
+    </header>
+    {% if current_restaurant.subscription.status == "past_due" %}<div class="alert alert-warning rounded-none border-x-0 border-t-0 text-center">Your subscription payment is overdue. <a class="underline font-semibold" href="{% url 'dashboard:billing' %}">Renew now</a> to avoid suspension.</div>{% endif %}
+    <main class="page" id="main">{% block content %}{% endblock %}</main>
+  </div>
+</div>
+{% endwith %}{% endblock %}

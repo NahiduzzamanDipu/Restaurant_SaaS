@@ -1,0 +1,11 @@
+{% load ui %}{% if item.variations.all %}
+<fieldset class="mb-4"><legend class="label">Size</legend><div class="grid gap-2">
+{% for v in item.variations.all %}<label class="opt {% if not v.is_available %}opacity-50{% endif %}"><span class="flex items-center gap-3"><input type="radio" name="variation_id" value="{{ v.pk }}" {% if v.is_default or forloop.first %}checked{% endif %} {% if not v.is_available %}disabled{% endif %}>{{ v.name }}</span><span class="tabular">{% money v.price %}</span></label>{% endfor %}
+</div></fieldset>{% endif %}
+{% for g in item.addon_groups.all %}
+<fieldset class="mb-4"><legend class="label">{{ g.name }} {% if g.effective_min %}<span class="badge b-pending">Required</span>{% endif %} {% if g.effective_max > 1 %}<span class="text-xs muted">up to {{ g.effective_max }}</span>{% endif %}</legend>
+<div class="grid gap-2">{% for a in g.addons.all %}
+<label class="opt {% if not a.is_available %}opacity-50{% endif %}"><span class="flex items-center gap-3">
+  <input type="{% if g.selection_type == 'single' %}radio{% else %}checkbox{% endif %}" name="addon_ids" value="{{ a.pk }}" {% if a.pk in selected %}checked{% elif not selected and a.is_default and g.selection_type == 'single' %}checked{% endif %} {% if not a.is_available %}disabled{% endif %}>{{ a.name }}</span>
+  <span class="tabular text-sm">{% if a.price %}+{% money a.price %}{% endif %}</span></label>{% endfor %}</div></fieldset>
+{% endfor %}

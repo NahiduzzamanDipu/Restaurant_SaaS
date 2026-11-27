@@ -1,0 +1,13 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Change requests{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Customer change requests</h1><p class="page-sub">Guests ask here when an item is already being prepared.</p></div>
+  <div class="flex gap-2"><a class="chip {% if request.GET.show != 'all' %}active{% endif %}" href="?">Pending</a><a class="chip {% if request.GET.show == 'all' %}active{% endif %}" href="?show=all">All</a></div></div>
+<div class="card" hx-get="{{ request.get_full_path }}" hx-select="#cr-table" hx-target="#cr-table" hx-swap="outerHTML" hx-trigger="rt[detail.type=='change_request.created'] from:body">
+<div id="cr-table" class="table-wrap"><table class="table"><thead><tr><th>Order</th><th>Request</th><th>Message</th><th>Status</th><th>When</th><th class="text-right">Action</th></tr></thead><tbody>
+{% for cr in requests %}<tr><td><a class="font-bold" href="{% url 'dashboard:order_detail' cr.order_id %}">#{{ cr.order.number }}</a>{% if cr.order.table %} · T{{ cr.order.table.number }}{% endif %}</td>
+<td>{{ cr.get_kind_display }}{% if cr.order_item %} · {{ cr.order_item.display_name }}{% endif %}{% if cr.requested_quantity %} → {{ cr.requested_quantity }}{% endif %}</td>
+<td class="text-sm">{{ cr.message|default:"—" }}</td><td>{% badge cr.status cr.get_status_display %}</td><td class="text-sm muted">{{ cr.created_at|timesince }} ago</td>
+<td class="text-right">{% if cr.status == "pending" %}<a class="btn btn-sm btn-primary" href="{% url 'dashboard:order_detail' cr.order_id %}">Review</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6">{% include "components/empty.html" with title="No change requests" icon_name="check" %}</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

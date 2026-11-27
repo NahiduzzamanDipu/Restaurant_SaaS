@@ -1,0 +1,8 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Cash shifts{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Cash shifts</h1><p class="page-sub">Drawer reconciliation per cashier.</p></div><a class="btn btn-primary" href="{% url 'dashboard:pos' %}">Open POS</a></div>
+<div class="card table-wrap"><table class="table"><thead><tr><th>Cashier</th><th>Opened</th><th>Closed</th><th>Status</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Difference</th></tr></thead><tbody>
+{% for s in shifts %}<tr class="cursor-pointer" onclick="location='{% url 'dashboard:shift_report' s.pk %}'"><td class="font-semibold">{{ s.user.display_name }}</td><td>{{ s.opened_at|date:"d M H:i" }}</td><td>{{ s.closed_at|date:"d M H:i"|default:"—" }}</td><td>{% badge s.status %}</td><td class="num">{% money s.expected_cash %}</td><td class="num">{% if s.counted_cash != None %}{% money s.counted_cash %}{% else %}—{% endif %}</td><td class="num {% if s.difference %}text-[var(--bad)]{% endif %}">{% money s.difference %}</td></tr>
+{% empty %}<tr><td colspan="7">{% include "components/empty.html" with title="No shifts yet" text="Open a shift from the POS to track the cash drawer." icon_name="wallet" %}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

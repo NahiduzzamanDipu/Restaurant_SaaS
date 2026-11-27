@@ -1,0 +1,42 @@
+{% extends "platform/base.html" %}{% load ui %}
+{% block page_title %}Overview{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>{% endblock %}
+{% block content %}
+{% with currency_symbol="৳" %}
+<div class="page-head"><div><h1 class="page-title">Platform overview</h1><p class="page-sub">All tenants, subscriptions and system health.</p></div></div>
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+  <div class="card stat"><div class="stat-label">Restaurants</div><div class="stat-value">{{ total }}</div><div class="stat-foot">{{ active }} active · {{ suspended }} suspended</div></div>
+  <div class="card stat"><div class="stat-label">Subscriptions</div><div class="stat-value">{{ trial }} <span class="text-base muted">trial</span></div><div class="stat-foot">{{ past_due }} past due · {{ expired }} expired</div></div>
+  <div class="card stat"><div class="stat-label">MRR</div><div class="stat-value">{% money mrr %}</div><div class="stat-foot">{% money saas_month %} collected this month</div></div>
+  <div class="card stat"><div class="stat-label">SaaS revenue (all time)</div><div class="stat-value">{% money saas_revenue %}</div><div class="stat-foot">Churn 30d {{ churn }}%</div></div>
+</div>
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+  <div class="card stat"><div class="stat-label">Branches</div><div class="stat-value">{{ branches }}</div></div>
+  <div class="card stat"><div class="stat-label">Platform orders</div><div class="stat-value">{{ orders }}</div><div class="stat-foot">{{ orders_month }} this month</div></div>
+  <div class="card stat"><div class="stat-label">New registrations (30d)</div><div class="stat-value">{{ new_regs }}</div></div>
+  <div class="card stat"><div class="stat-label">Pending payment checks</div><div class="stat-value {% if pending_invoices %}text-[var(--accent)]{% endif %}">{{ pending_invoices|length }}</div></div>
+</div>
+<div class="grid lg:grid-cols-3 gap-4 mb-4">
+  <div class="card lg:col-span-2"><div class="card-head"><h2 class="card-title">Sign-ups & orders · 30 days</h2></div><div class="card-pad"><canvas id="pchart" height="110"></canvas></div></div>
+  <div class="card"><div class="card-head"><h2 class="card-title">System health</h2></div><div class="card-pad space-y-2">
+    {% for k, v in health.items %}<div class="flex justify-between text-sm"><span class="capitalize">{{ k }}</span><span>{% if v.0 %}<span class="badge b-ok">OK</span>{% else %}<span class="badge b-failed">Issue</span>{% endif %} <span class="muted text-xs">{{ v.1 }}</span></span></div>{% endfor %}</div></div>
+</div>
+<div class="grid lg:grid-cols-3 gap-4">
+  <div class="card lg:col-span-2"><div class="card-head"><h2 class="card-title">Payments awaiting verification</h2><a class="btn btn-sm" href="{% url 'platform:invoices' %}?status=pending">All</a></div>
+    <div class="table-wrap"><table class="table"><tbody>{% for i in pending_invoices %}<tr><td><a class="font-semibold" href="{% url 'platform:restaurant_detail' i.restaurant_id %}">{{ i.restaurant.name }}</a><div class="text-xs muted">{{ i.number }} · {{ i.plan.name }}</div></td><td>{{ i.get_payment_method_display }} · <code>{{ i.transaction_id }}</code></td><td class="num">{% money i.amount %}</td>
+      <td class="text-right"><form method="post" action="{% url 'platform:invoice_action' i.pk 'paid' %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'platform:overview' %}"><button class="btn btn-sm btn-primary">Verify & activate</button></form></td></tr>
+    {% empty %}<tr><td class="muted text-sm text-center py-6">Nothing to verify.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h2 class="card-title">Plans in use</h2></div><div class="card-pad space-y-2">{% for p in by_plan %}<div class="kv"><span>{{ p.plan__name }}</span><span class="font-bold">{{ p.n }}</span></div>{% endfor %}</div>
+    <div class="card-head border-t"><h2 class="card-title">Newest restaurants</h2></div><div class="card-pad space-y-2">{% for r in recent %}<a class="flex justify-between text-sm" href="{% url 'platform:restaurant_detail' r.pk %}"><span class="font-semibold">{{ r.name }}</span><span class="muted">{{ r.created_at|timesince }} ago</span></a>{% endfor %}</div></div>
+</div>
+{{ chart|json_script:"pdata" }}
+{% endwith %}
+{% endblock %}
+{% block scripts %}<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var d = JSON.parse(JSON.parse(document.getElementById("pdata").textContent));
+  (function draw() { if (!window.Chart) return setTimeout(draw, 100);
+    new Chart(document.getElementById("pchart"), {type: "bar", data: {labels: d.labels, datasets: [{label: "Sign-ups", data: d.signups, backgroundColor: "#1F7A4D", borderRadius: 4, yAxisID: "y"}, {label: "Orders", data: d.orders, type: "line", borderColor: "#E8743B", yAxisID: "y1", tension: .3}]}, options: {scales: {y1: {position: "right", grid: {display: false}}, x: {grid: {display: false}}}}});
+  })();
+});
+</script>{% endblock %}

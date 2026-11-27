@@ -1,0 +1,42 @@
+{% load ui %}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Receipt #{{ order.number }}</title>
+<style>
+  @page { size: {{ settings.receipt_width|default:"80" }}mm auto; margin: 3mm; }
+  body { font-family: "Courier New", ui-monospace, monospace; font-size: 12px; color: #000; margin: 0 auto; width: {% if settings.receipt_width == "58" %}52mm{% else %}74mm{% endif %}; padding: 8px 0; background: #fff; }
+  .c { text-align: center; } .r { text-align: right; } .b { font-weight: 700; } hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; } td { vertical-align: top; padding: 1px 0; } .sm { font-size: 10.5px; }
+  img { max-width: 40mm; max-height: 18mm; margin: 0 auto 4px; display: block; }
+  .bar { display: flex; gap: 8px; justify-content: center; margin: 16px 0; } .bar button, .bar a { font: 600 13px system-ui; padding: 8px 14px; border: 1px solid #999; border-radius: 8px; background: #fff; color: #000; text-decoration: none; }
+  @media print { .bar { display: none; } }
+</style></head>
+<body>
+<div class="bar"><button onclick="print()">Print</button>{% if not customer_copy %}<button onclick="window.close()">Close</button>{% else %}<a href="{% url 'storefront:track' order.access_token %}">Back to order</a>{% endif %}</div>
+{% if settings.show_logo_on_receipt and restaurant.logo %}<img src="{{ restaurant.logo.url }}" alt="">{% endif %}
+<div class="c b" style="font-size:15px">{{ restaurant.name }}</div>
+<div class="c sm">{{ order.branch.name }}{% if order.branch.address %}<br>{{ order.branch.address }}{% endif %}{% if order.branch.phone %}<br>Tel {{ order.branch.phone }}{% endif %}</div>
+{% if settings.receipt_header %}<div class="c sm">{{ settings.receipt_header }}</div>{% endif %}
+<hr>
+<table class="sm"><tr><td>Order</td><td class="r b">#{{ order.number }}</td></tr><tr><td>Date</td><td class="r">{{ order.created_at|date:"d/m/Y H:i" }}</td></tr>
+{% if order.table %}<tr><td>Table</td><td class="r">{{ order.table.number }}</td></tr>{% endif %}<tr><td>Type</td><td class="r">{{ order.get_order_type_display }}</td></tr>
+{% if order.customer_name %}<tr><td>Guest</td><td class="r">{{ order.customer_name }}</td></tr>{% endif %}</table>
+<hr>
+<table>{% for it in order.items.all %}{% if it.is_live %}
+<tr><td colspan="2">{{ it.quantity }} x {{ it.display_name }}</td></tr>
+{% for a in it.addons.all %}{% if a.price %}<tr class="sm"><td>&nbsp;&nbsp;+ {{ a.name }}</td><td></td></tr>{% endif %}{% endfor %}
+<tr><td class="sm">&nbsp;&nbsp;@ {{ it.unit_total|amount }}{% if it.discount_amount %} −{{ it.discount_amount|amount }}{% endif %}</td><td class="r">{{ it.line_total|amount }}</td></tr>
+{% endif %}{% endfor %}</table>
+<hr>
+<table>
+<tr><td>Subtotal</td><td class="r">{{ order.subtotal|amount }}</td></tr>
+{% if order.discount_total %}<tr><td>Discount{% if order.coupon %} ({{ order.coupon.code }}){% endif %}</td><td class="r">-{{ order.discount_total|amount }}</td></tr>{% endif %}
+{% if order.service_charge_total %}<tr><td>Service charge</td><td class="r">{{ order.service_charge_total|amount }}</td></tr>{% endif %}
+{% if order.vat_total %}<tr><td>VAT{% if order.tax_inclusive %} (incl.){% endif %}</td><td class="r">{{ order.vat_total|amount }}</td></tr>{% endif %}
+{% if order.tax_total %}<tr><td>Tax{% if order.tax_inclusive %} (incl.){% endif %}</td><td class="r">{{ order.tax_total|amount }}</td></tr>{% endif %}
+{% if order.delivery_fee %}<tr><td>Delivery</td><td class="r">{{ order.delivery_fee|amount }}</td></tr>{% endif %}
+<tr class="b" style="font-size:14px"><td>TOTAL {{ restaurant.currency }}</td><td class="r">{{ order.total|amount }}</td></tr>
+</table>
+<hr>
+<table class="sm">{% for p in payments %}<tr><td>{{ p.get_method_display }}{% if p.transaction_id %} {{ p.transaction_id }}{% endif %}</td><td class="r">{{ p.amount|amount }}</td></tr>{% if p.change_given %}<tr><td>&nbsp;&nbsp;Tendered {{ p.tendered|amount }} / Change</td><td class="r">{{ p.change_given|amount }}</td></tr>{% endif %}{% endfor %}
+{% if order.refunded_amount %}<tr><td>Refunded</td><td class="r">-{{ order.refunded_amount|amount }}</td></tr>{% endif %}
+<tr class="b"><td>{% if order.due_amount %}DUE{% else %}PAID{% endif %}</td><td class="r">{% if order.due_amount %}{{ order.due_amount|amount }}{% else %}{{ order.net_paid|amount }}{% endif %}</td></tr></table>
+<hr><div class="c sm">{{ settings.receipt_footer }}</div><div class="c sm" style="margin-top:4px">Powered by {{ PLATFORM_NAME }}</div>
+</body></html>

@@ -1,0 +1,13 @@
+{% load ui %}<div class="p-3 space-y-4">
+{% if bill_requests %}<div><div class="text-xs font-bold muted mb-2">BILL REQUESTED</div>
+  {% for b in bill_requests %}<button class="card p-3 w-full text-left mb-2 border-[var(--accent)]" hx-get="{% url 'dashboard:pos_session_bill' b.session_id %}" hx-target="#pos-checkout" @click="modal=true"><div class="font-bold">{{ b.table.label }}</div><div class="text-sm muted">{{ b.created_at|timesince }} ago</div></button>{% endfor %}</div>{% endif %}
+<div><div class="text-xs font-bold muted mb-2">OPEN TABLES</div>
+  <div class="grid grid-cols-3 gap-2">{% for s in sessions %}<button class="card p-2 text-center" hx-get="{% url 'dashboard:pos_session_bill' s.pk %}" hx-target="#pos-checkout" @click="modal=true"><div class="font-extrabold">{{ s.table.number }}</div><div class="text-[11px] muted">{{ s.opened_at|time:"H:i" }}</div></button>
+  {% empty %}<p class="text-sm muted col-span-3">No open tables.</p>{% endfor %}</div></div>
+<div><div class="text-xs font-bold muted mb-2">UNPAID ORDERS</div>
+{% for o in orders %}{% if o.due_amount %}
+<button class="card p-3 w-full text-left mb-2 flex justify-between items-center" hx-get="{% url 'dashboard:pos_checkout' o.pk %}" hx-target="#pos-checkout" @click="modal=true">
+  <span><span class="font-bold">#{{ o.number }}</span> <span class="text-sm muted">{% if o.table %}T{{ o.table.number }}{% else %}{{ o.get_order_type_display }}{% endif %} · {{ o.get_source_display }}</span><br>{% badge o.status o.get_status_display %}</span>
+  <span class="font-bold tabular">{% money o.due_amount %}</span></button>
+{% endif %}{% empty %}<p class="text-sm muted">No unpaid orders.</p>{% endfor %}</div>
+</div>

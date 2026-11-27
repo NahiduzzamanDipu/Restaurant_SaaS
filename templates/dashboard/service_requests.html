@@ -1,0 +1,8 @@
+{% extends "dashboard/base.html" %}
+{% block page_title %}Service requests{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Service requests</h1><p class="page-sub">Guests calling for water, cutlery, the bill or help. Updates live.</p></div>
+  <div class="flex gap-2"><a class="chip {% if show == 'open' %}active{% endif %}" href="?show=open">Open</a><a class="chip {% if show == 'all' %}active{% endif %}" href="?show=all">All</a></div></div>
+<div id="sr" hx-get="{% url 'dashboard:service_requests' %}?show={{ show }}" hx-trigger="rt[detail.type=='service.request'||detail.type=='service.updated'||detail.type=='poll'] from:body">
+{% include "dashboard/partials/service_requests.html" %}</div>
+{% endblock %}

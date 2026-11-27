@@ -1,0 +1,10 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block content %}
+<div class="card card-pad max-w-md mx-auto mt-8 text-center">
+  <div class="empty-icon text-[var(--bad)]">{% icon "trash" 22 %}</div>
+  <h1 class="text-lg font-extrabold">Delete {{ object }}?</h1>
+  <p class="muted mt-1 text-sm">{% if crud.soft_delete %}It will be hidden everywhere; past orders keep their history.{% else %}This can't be undone.{% endif %}</p>
+  <form method="post" class="flex gap-2 justify-center mt-5">{% csrf_token %}<button class="btn btn-danger">Delete</button>
+    <a class="btn" href="{% url 'dashboard:'|add:crud.slug|add:'_list' %}">Cancel</a></form>
+</div>
+{% endblock %}

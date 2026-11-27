@@ -1,0 +1,9 @@
+{% load ui %}<form class="p-5" hx-post="{% url 'dashboard:pos_cart' %}" hx-target="#pos-cart" hx-on::after-request="if(event.detail.successful){window.dispatchEvent(new CustomEvent('close-options'))}">
+  <input type="hidden" name="act" value="add"><input type="hidden" name="item_id" value="{{ item.pk }}">
+  <div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-extrabold">{{ item.name }}</h3><p class="text-sm muted">{{ item.description|truncatechars:90 }}</p></div>
+    <button type="button" class="btn btn-ghost btn-icon" @click="opts=false" aria-label="Close">{% icon "x" 18 %}</button></div>
+  {% include "dashboard/pos/partials/option_fields.html" %}
+  <div class="grid grid-cols-[110px_1fr] gap-3"><div><label class="label">Qty</label><input class="input" type="number" name="quantity" value="1" min="1" max="50"></div>
+    <div><label class="label">Note</label><input class="input" name="notes" maxlength="255" placeholder="Kitchen note"></div></div>
+  <button class="btn btn-primary btn-block btn-lg mt-4" @click="tab='ticket'">Add to order</button>
+</form>

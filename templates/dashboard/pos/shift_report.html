@@ -1,0 +1,26 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Cash drawer{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="text-sm muted" href="{% url 'dashboard:shifts' %}">← Shifts</a><h1 class="page-title">Shift · {{ shift.user.display_name }}</h1>
+  <p class="page-sub">{{ shift.opened_at|date:"d M H:i" }}{% if shift.closed_at %} – {{ shift.closed_at|date:"d M H:i" }}{% endif %} · {% badge shift.status %}</p></div>
+  <button class="btn no-print" onclick="print()">{% icon "print" 16 %} Print</button></div>
+<div class="grid lg:grid-cols-3 gap-4">
+  <div class="card card-pad">
+    <div class="kv"><span class="muted">Opening cash</span><span>{% money shift.opening_cash %}</span></div>
+    {% for m, v in summary.by_method.items %}<div class="kv"><span class="muted">{{ m|capfirst }} sales</span><span>{% money v %}</span></div>{% endfor %}
+    <div class="kv"><span class="muted">Cash refunds</span><span>−{% money summary.cash_refunds %}</span></div>
+    <div class="kv"><span class="muted">Cash in / out</span><span>+{% money shift.cash_in %} / −{% money shift.cash_out %}</span></div>
+    <div class="kv total"><span>Expected in drawer</span><span>{% money summary.expected_cash %}</span></div>
+    {% if shift.status == "closed" %}<div class="kv"><span class="muted">Counted</span><span>{% money shift.counted_cash %}</span></div>
+    <div class="kv font-bold {% if shift.difference %}text-[var(--bad)]{% endif %}"><span>Difference</span><span>{% money shift.difference %}</span></div>{% endif %}
+  </div>
+  {% if shift.status == "open" and shift.user_id == request.user.pk %}
+  <div class="card card-pad space-y-4 no-print">
+    <form method="post" action="{% url 'dashboard:shift_action' 'in' %}" class="grid grid-cols-[1fr_auto] gap-2">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><input class="input" name="amount" type="number" step="0.01" placeholder="Cash in (float)" required><button class="btn">Add</button><input class="input col-span-2" name="note" placeholder="Note"></form>
+    <form method="post" action="{% url 'dashboard:shift_action' 'out' %}" class="grid grid-cols-[1fr_auto] gap-2">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><input class="input" name="amount" type="number" step="0.01" placeholder="Cash out (payout)" required><button class="btn">Remove</button><input class="input col-span-2" name="note" placeholder="Note"></form>
+    <form method="post" action="{% url 'dashboard:shift_action' 'close' %}" class="space-y-2 pt-3 border-t border-[var(--line)]">{% csrf_token %}<label class="label">Counted cash</label><input class="input" name="counted_cash" type="number" step="0.01" required><input class="input" name="notes" placeholder="Closing note"><button class="btn btn-primary btn-block">Close shift & reconcile</button></form>
+  </div>{% endif %}
+  <div class="card lg:col-span-{% if shift.status == 'open' and shift.user_id == request.user.pk %}1{% else %}2{% endif %}"><div class="card-head"><h2 class="card-title">Payments ({{ summary.count }})</h2></div>
+    <div class="table-wrap max-h-[480px]"><table class="table"><tbody>{% for p in payments %}<tr><td>#{{ p.order.number }}</td><td>{{ p.get_method_display }}</td><td class="num">{% money p.amount %}</td></tr>{% empty %}<tr><td class="muted">No payments.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+{% endblock %}

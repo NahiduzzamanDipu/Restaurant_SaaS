@@ -1,0 +1,15 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}{{ c }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="text-sm muted" href="{% url 'dashboard:customers' %}">← Customers</a><h1 class="page-title">{{ c.name|default:"Guest" }}</h1><p class="page-sub">{{ c.phone }} · {{ c.get_tier_display }} · {{ c.points_balance }} points · lifetime spend {% money stats.total|default:0 %}</p></div></div>
+<div class="grid lg:grid-cols-3 gap-4">
+  <div class="lg:col-span-2 space-y-4">
+    <form method="post" class="card card-pad">{% csrf_token %}{% include "components/form_fields.html" %}<button class="btn btn-primary">Save</button></form>
+    <div class="card"><div class="card-head"><h2 class="card-title">Orders</h2></div><div class="table-wrap"><table class="table"><tbody>{% for o in orders %}<tr><td><a class="font-semibold" href="{% url 'dashboard:order_detail' o.pk %}">#{{ o.number }}</a></td><td>{{ o.created_at|date:"d M Y" }}</td><td>{% badge o.status o.get_status_display %}</td><td class="num">{% money o.total %}</td></tr>{% empty %}<tr><td class="muted">No orders.</td></tr>{% endfor %}</tbody></table></div></div>
+  </div>
+  <div class="space-y-4">
+    <form method="post" class="card card-pad">{% csrf_token %}<h2 class="card-title mb-2">Adjust points</h2><input class="input mb-2" type="number" name="points" placeholder="+100 or -50" required aria-label="Points"><input class="input mb-2" name="note" placeholder="Reason" aria-label="Reason"><button class="btn btn-block">Apply</button></form>
+    <div class="card"><div class="card-head"><h2 class="card-title">Loyalty history</h2></div><div class="card-pad space-y-1 text-sm">{% for t in ledger %}<div class="flex justify-between"><span>{{ t.get_kind_display }} <span class="muted">{{ t.note }}</span></span><span class="{% if t.points < 0 %}text-[var(--bad)]{% else %}text-[var(--ok)]{% endif %}">{{ t.points }}</span></div>{% empty %}<p class="muted">No points yet.</p>{% endfor %}</div></div>
+  </div>
+</div>
+{% endblock %}

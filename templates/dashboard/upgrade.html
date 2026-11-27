@@ -1,0 +1,7 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block content %}<div class="card card-pad max-w-lg mx-auto text-center mt-10">
+<div class="empty-icon">{% icon "sparkle" 22 %}</div>
+<h1 class="text-xl font-extrabold">Upgrade to unlock this feature</h1>
+<p class="muted mt-2">“{{ feature|title }}” isn't part of your current plan.</p>
+{% if current_membership|can:"billing.manage" %}<a class="btn btn-primary mt-5" href="{% url 'dashboard:billing' %}">Compare plans</a>{% else %}<p class="text-sm muted mt-4">Ask the restaurant owner to upgrade.</p>{% endif %}
+</div>{% endblock %}

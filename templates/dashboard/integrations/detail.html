@@ -1,0 +1,22 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}{{ i }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="text-sm muted" href="{% url 'dashboard:integrations' %}">← Integrations</a><h1 class="page-title">{{ i }} {% badge i.status i.get_status_display %}</h1><p class="page-sub">{{ i.get_kind_display }} · {{ i.get_provider_display }} · {% if i.is_enabled %}enabled{% else %}disabled{% endif %}</p></div>
+  <div class="flex gap-2">
+    <form method="post" action="{% url 'dashboard:integration_action' i.pk 'test' %}">{% csrf_token %}<button class="btn btn-primary">{% icon "refresh" 16 %} Test connection</button></form>
+    <form method="post" action="{% url 'dashboard:integration_action' i.pk 'toggle' %}">{% csrf_token %}<button class="btn">{% if i.is_enabled %}Disable{% else %}Enable{% endif %}</button></form>
+    <a class="btn" href="{% url 'dashboard:integration_edit' i.pk %}">Configure</a>
+    <form method="post" action="{% url 'dashboard:integration_action' i.pk 'delete' %}" onsubmit="return confirm('Remove this integration?')">{% csrf_token %}<button class="btn btn-danger">Remove</button></form></div></div>
+{% if i.last_error %}<div class="alert alert-error mb-4"><strong>Last error:</strong> {{ i.last_error }}</div>{% endif %}
+<div class="grid lg:grid-cols-3 gap-4">
+  <div class="card card-pad text-sm space-y-2"><div><strong>Credentials:</strong> {% for k, v in masked.items %}<code>{{ k }}={{ v }}</code> {% empty %}<span class="muted">none stored</span>{% endfor %}</div>
+    <div><strong>Config:</strong> {% for k, v in i.config.items %}<code>{{ k }}={{ v }}</code> {% empty %}<span class="muted">default</span>{% endfor %}</div>
+    <div><strong>Rate limit:</strong> {{ i.rate_limit_per_minute }}/min · {{ i.request_count }} calls total</div>
+    {% if i.provider == "bulksmsbd" %}<p class="muted">Needs <code>api_key</code> and <code>sender_id</code> from your BulkSMSBD panel. Test calls the balance endpoint; no SMS is sent.</p>{% endif %}
+    {% if i.provider in "bkash nagad sslcommerz stripe" %}<p class="muted">Gateway adapters activate once merchant credentials are approved; until then use manual mobile-banking payments with transaction ID at the POS.</p>{% endif %}
+  </div>
+  <div class="card lg:col-span-2"><div class="card-head"><h2 class="card-title">Logs</h2></div><div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Action</th><th>Result</th><th class="num">ms</th><th>Response</th></tr></thead><tbody>
+  {% for l in logs %}<tr><td class="text-sm whitespace-nowrap">{{ l.created_at|date:"d M H:i:s" }}</td><td class="text-sm">{{ l.action }}</td><td>{% if l.success %}<span class="badge b-ok">OK</span>{% else %}<span class="badge b-failed">Failed</span>{% endif %}</td><td class="num">{{ l.latency_ms }}</td><td class="text-xs muted">{{ l.response_summary|truncatechars:120 }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="text-center muted py-6">No calls yet. Run a connection test.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+{% endblock %}

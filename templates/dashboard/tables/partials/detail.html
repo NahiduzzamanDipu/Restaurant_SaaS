@@ -1,0 +1,41 @@
+{% load ui %}{% with m=current_membership %}
+<div class="card-head sticky top-0 bg-[var(--surface)] z-10"><div><h2 class="text-lg font-extrabold">{{ t.label }}</h2><div class="text-sm muted">{{ t.capacity }} seats · {{ t.section|default:"No section" }}</div></div>
+  <div class="flex items-center gap-2">{% badge t.status t.get_status_display %}<button class="btn btn-ghost btn-icon" @click="drawer=false" aria-label="Close">{% icon "x" 18 %}</button></div></div>
+<div class="p-4 space-y-4">
+  {% if session %}
+  <div class="card card-pad"><div class="flex justify-between"><span class="font-bold">Session open</span><span class="text-sm muted">since {{ session.opened_at|time:"H:i" }}{% if session.guest_count %} · {{ session.guest_count }} guests{% endif %}</span></div>
+    {% if session.bill_requested_at %}<div class="alert alert-warning mt-2">Bill requested {{ session.bill_requested_at|timesince }} ago</div>{% endif %}
+    <div class="space-y-1 mt-3">{% for o in orders %}<a class="flex justify-between text-sm" href="{% url 'dashboard:order_detail' o.pk %}"><span>#{{ o.number }} {% badge o.status o.get_status_display %}</span><span>{% money o.total %}</span></a>{% empty %}<p class="text-sm muted">No orders yet.</p>{% endfor %}</div>
+    <div class="kv total"><span>Due</span><span>{% money due %}</span></div>
+    <div class="grid grid-cols-2 gap-2 mt-3">
+      {% if m|can:"pos.use" %}<a class="btn btn-accent" href="{% url 'dashboard:pos' %}?session={{ session.pk }}">Take payment</a>{% endif %}
+      <button class="btn" hx-post="{% url 'dashboard:table_action' t.pk 'bill' %}" hx-swap="none">Request bill</button>
+      <button class="btn btn-primary col-span-2" hx-post="{% url 'dashboard:table_action' t.pk 'close' %}" hx-swap="none" {% if due %}disabled title="Settle the bill first"{% endif %}>Close session</button>
+    </div>
+    <form class="flex gap-2 mt-3" hx-post="{% url 'dashboard:table_action' t.pk 'transfer' %}" hx-swap="none"><select class="select" name="to" aria-label="Transfer to">{% for o in others %}<option value="{{ o.pk }}">{{ o.label }} · {{ o.get_status_display }}</option>{% endfor %}</select><button class="btn">Transfer</button></form>
+    <form class="flex gap-2 mt-2" hx-post="{% url 'dashboard:table_action' t.pk 'merge' %}" hx-swap="none"><select class="select" name="to" aria-label="Merge into">{% for o in others %}<option value="{{ o.pk }}">{{ o.label }}</option>{% endfor %}</select><button class="btn">Merge into</button></form>
+  </div>
+  {% else %}
+  <form class="card card-pad flex gap-2 items-end" hx-post="{% url 'dashboard:table_action' t.pk 'open' %}" hx-swap="none"><div class="flex-1"><label class="label">Guests</label><input class="input" type="number" min="0" name="guests" value="2"></div><button class="btn btn-primary">Open session</button></form>
+  {% if t.status == "cleaning" %}<button class="btn btn-block" hx-post="{% url 'dashboard:table_action' t.pk 'cleaned' %}" hx-swap="none">Mark cleaned</button>{% endif %}
+  {% endif %}
+  {% if reservations %}<div class="card card-pad"><div class="font-bold mb-1">Today's reservations</div>{% for r in reservations %}<div class="text-sm">{{ r.time|time:"H:i" }} · {{ r.name }} ({{ r.party_size }}) {% badge r.status %}</div>{% endfor %}</div>{% endif %}
+  <form class="card card-pad" hx-post="{% url 'dashboard:table_action' t.pk 'status' %}" hx-swap="none" hx-trigger="change"><label class="label">Set status manually</label>
+    <select class="select" name="status">{% for v, l in statuses %}<option value="{{ v }}" {% if t.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></form>
+  <div class="card card-pad text-center">
+    <img src="{% url 'dashboard:table_qr' t.pk %}" alt="QR code for {{ t.label }}" class="w-44 h-44 mx-auto {% if not t.qr_enabled %}opacity-30{% endif %}">
+    <div class="text-xs muted break-all mt-2">{{ t.qr_url }}</div>
+    <div class="text-xs muted">{{ t.qr_scan_count }} scans · generated {{ t.qr_generated_at|date:"d M Y" }}</div>
+    <div class="flex flex-wrap gap-2 justify-center mt-3">
+      <a class="btn btn-sm" href="{% url 'dashboard:table_qr' t.pk %}?format=png">{% icon "download" 14 %} PNG</a>
+      <a class="btn btn-sm" href="{% url 'dashboard:qr_cards' %}?t={{ t.pk }}" target="_blank">{% icon "print" 14 %} Print card</a>
+      {% if m|can:"tables.manage" %}
+      <button class="btn btn-sm" hx-post="{% url 'dashboard:table_action' t.pk 'toggle_qr' %}" hx-swap="none">{% if t.qr_enabled %}Disable QR{% else %}Enable QR{% endif %}</button>
+      <button class="btn btn-sm btn-danger" hx-post="{% url 'dashboard:table_action' t.pk 'regen_qr' %}" hx-confirm="The printed QR for {{ t.label }} will stop working. Continue?" hx-swap="none">Regenerate</button>
+      {% endif %}
+    </div>
+  </div>
+  {% if m|can:"tables.manage" %}<div class="flex gap-2"><a class="btn flex-1" href="{% url 'dashboard:table_edit' t.pk %}">Edit table</a>
+    <form method="post" action="{% url 'dashboard:table_delete' t.pk %}" onsubmit="return confirm('Delete {{ t.label }}?')">{% csrf_token %}<button class="btn btn-danger">Delete</button></form></div>{% endif %}
+</div>
+{% endwith %}

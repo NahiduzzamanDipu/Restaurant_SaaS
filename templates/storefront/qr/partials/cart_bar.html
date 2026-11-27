@@ -1,0 +1,5 @@
+{% load ui %}<div id="cart-bar">{% if preview.count %}
+<div class="cart-bar"><a href="{{ ctx.urls.checkout }}" aria-label="View cart and checkout">
+  <span class="flex items-center gap-3"><span class="w-8 h-8 rounded-full grid place-items-center font-extrabold" style="background:rgba(255,255,255,.2)">{{ preview.count }}</span>View cart</span>
+  <span class="tabular">{% money preview.totals.total %} {% icon "chevron-right" 16 %}</span></a></div>
+{% endif %}</div>

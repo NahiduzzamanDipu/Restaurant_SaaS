@@ -1,0 +1,29 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Inventory{% endblock %}
+{% block content %}
+<div x-data="{move:false}">
+<div class="page-head"><div><h1 class="page-title">Inventory</h1><p class="page-sub">Stock at {{ current_branch.name }}. Recipes deduct ingredients automatically on every order.</p></div>
+  <div class="flex gap-2"><a class="btn" href="{% url 'dashboard:stock_history' %}">{% icon "history" 16 %} Stock history</a><button class="btn" @click="move=true">Stock in / out</button><a class="btn btn-primary" href="{% url 'dashboard:ingredient_create' %}">{% icon "plus" 16 %} Ingredient</a></div></div>
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+  <div class="card stat"><div class="stat-label">Ingredients</div><div class="stat-value">{{ rows|length }}</div></div>
+  <div class="card stat"><div class="stat-label">Inventory value</div><div class="stat-value">{% money valuation %}</div></div>
+  <a href="?low=1" class="card stat"><div class="stat-label">Low stock</div><div class="stat-value {% if low_count %}text-[var(--bad)]{% endif %}">{{ low_count }}</div></a>
+  <div class="card stat"><div class="stat-label">Expiring ≤ 7 days</div><div class="stat-value {% if expiring %}text-[var(--accent)]{% endif %}">{{ expiring|length }}</div></div>
+</div>
+{% if expiring %}<div class="alert alert-warning mb-4">Expiring soon: {% for b in expiring %}{{ b.ingredient.name }} ({{ b.expiry_date|date:"d M" }}, {{ b.remaining|floatformat:"-2" }} {{ b.ingredient.unit }}){% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+<div class="card">
+  <form class="card-head" method="get"><input class="input max-w-xs" name="q" value="{{ request.GET.q }}" placeholder="Search ingredients" aria-label="Search">{% if request.GET.low %}<a class="btn btn-sm" href="?">Show all</a>{% endif %}</form>
+  <div class="table-wrap"><table class="table"><thead><tr><th>Ingredient</th><th>SKU</th><th>Storage</th><th class="num">In stock</th><th class="num">Min</th><th class="num">Cost / unit</th><th class="num">Value</th><th>Supplier</th><th></th></tr></thead><tbody>
+  {% for r in rows %}<tr><td class="font-semibold">{{ r.i.name }}{% if not r.i.is_active %} <span class="badge b-draft">Inactive</span>{% endif %}</td><td class="text-sm muted">{{ r.i.sku|default:"—" }}</td><td class="text-sm">{{ r.i.storage|default:"—" }}</td>
+    <td class="num {% if r.low %}text-[var(--bad)] font-bold{% endif %}">{{ r.qty|floatformat:"-3" }} {{ r.i.unit }}{% if r.low %} <span class="badge b-failed">Low</span>{% endif %}</td><td class="num">{{ r.i.min_stock|floatformat:"-3" }}</td>
+    <td class="num">{{ r.i.cost_per_unit|floatformat:"-4" }}</td><td class="num">{% money r.value %}</td><td class="text-sm">{{ r.i.supplier|default:"—" }}</td>
+    <td class="text-right"><a class="btn btn-sm" href="{% url 'dashboard:ingredient_edit' r.i.pk %}">Edit</a> <a class="btn btn-sm" href="{% url 'dashboard:stock_history' %}?ingredient={{ r.i.pk }}">History</a></td></tr>
+  {% empty %}<tr><td colspan="9">{% url 'dashboard:ingredient_create' as new %}{% include "components/empty.html" with title="No ingredients" text="Add ingredients, then attach them to recipes on menu items." action_url=new action_label="Add ingredient" icon_name="box" %}</td></tr>{% endfor %}</tbody></table></div>
+</div>
+<div class="overlay" x-show="move" x-cloak @click="move=false"></div>
+<div class="modal" x-show="move" x-cloak><form method="post" action="{% url 'dashboard:stock_move' %}" class="p-5">{% csrf_token %}
+  <div class="flex justify-between mb-3"><h2 class="text-lg font-extrabold">Stock movement</h2><button type="button" class="btn btn-ghost btn-icon" @click="move=false" aria-label="Close">{% icon "x" 18 %}</button></div>
+  {% include "components/form_fields.html" with form=move_form grid="grid sm:grid-cols-2 gap-x-3" %}
+  <button class="btn btn-primary btn-block">Save movement</button></form></div>
+</div>
+{% endblock %}

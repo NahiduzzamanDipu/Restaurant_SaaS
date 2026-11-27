@@ -1,0 +1,20 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Setup{% endblock %}
+{% block content %}
+<div class="max-w-3xl">
+<div class="page-head"><div><h1 class="page-title">Set up {{ current_restaurant.name }}</h1><p class="page-sub">Optional steps can be skipped and completed any time.</p></div></div>
+<div class="card card-pad mb-4"><div class="flex justify-between text-sm font-semibold mb-2"><span>{{ state.completed }} of {{ state.total }} complete</span><span>{{ state.percent }}%</span></div><div class="progress"><span style="width: {{ state.percent }}%"></span></div></div>
+<ol class="space-y-3">
+{% for s in state.steps %}
+<li class="card card-pad flex items-center gap-4">
+  <span class="w-9 h-9 rounded-full grid place-items-center font-bold flex-none {% if s.done %}text-white{% endif %}" style="{% if s.done %}background:var(--brand){% else %}background:var(--surface-2){% endif %}">{% if s.done %}{% icon "check" 18 %}{% else %}{{ forloop.counter }}{% endif %}</span>
+  <div class="flex-1 min-w-0"><div class="font-bold">{{ s.title }} {% if s.optional %}<span class="badge plain">Optional</span>{% endif %}</div><div class="text-sm muted">{{ s.desc }}</div></div>
+  <div class="flex gap-2">
+    {% with link=links|get_item:s.key %}<a class="btn btn-sm" href="{{ link }}" {% if s.key == 'launch' %}target="_blank"{% endif %}>{% if s.key == 'launch' %}Preview site{% else %}Open{% endif %}</a>{% endwith %}
+    {% if not s.done %}<form method="post">{% csrf_token %}<input type="hidden" name="step" value="{{ s.key }}"><button class="btn btn-sm {% if s.key == 'launch' %}btn-primary{% endif %}">{% if s.key == 'launch' %}Launch{% elif s.optional %}Skip / done{% else %}Mark done{% endif %}</button></form>{% endif %}
+  </div>
+</li>
+{% endfor %}
+</ol>
+</div>
+{% endblock %}

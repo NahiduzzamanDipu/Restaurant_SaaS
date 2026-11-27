@@ -1,0 +1,8 @@
+{% extends "platform/base.html" %}
+{% block page_title %}Activity{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Platform activity</h1></div><form><input class="input" name="q" value="{{ request.GET.q }}" placeholder="Action or restaurant" aria-label="Filter"></form></div>
+<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Restaurant</th><th>User</th><th>Action</th><th>Object</th></tr></thead><tbody>
+{% for a in page_obj %}<tr><td class="text-sm whitespace-nowrap">{{ a.created_at|date:"d M H:i" }}</td><td class="text-sm">{{ a.restaurant.name|default:"—" }}</td><td class="text-sm">{{ a.user.email|default:"system" }}</td><td class="font-semibold text-sm">{{ a.action }}</td><td class="text-sm">{{ a.object_repr|truncatechars:40 }}</td></tr>
+{% empty %}<tr><td colspan="5">{% include "components/empty.html" with title="No activity" icon_name="shield" %}</td></tr>{% endfor %}</tbody></table></div>{% include "components/pagination.html" %}</div>
+{% endblock %}

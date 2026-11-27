@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}Unavailable{% endblock %}
+{% block body %}<div class="min-h-screen grid place-items-center p-6"><div class="card card-pad max-w-sm text-center">
+<div class="empty-icon">{% icon "qr" 22 %}</div><h1 class="text-xl font-extrabold">We can't open this menu</h1>
+<p class="muted mt-2">{{ error }}</p><p class="bn muted mt-2 text-sm">দুঃখিত, এই মুহূর্তে মেনুটি খোলা যাচ্ছে না। অনুগ্রহ করে কর্মীদের সাহায্য নিন।</p>
+</div></div>{% endblock %}

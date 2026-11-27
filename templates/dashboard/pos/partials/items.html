@@ -1,0 +1,14 @@
+{% load ui %}<div class="grid gap-2" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
+{% for i, why in items %}
+  {% if i.variations.all or i.addon_groups.all %}
+  <button class="card p-3 text-left hover:border-[var(--brand)] {% if why %}opacity-50 pointer-events-none{% endif %}" hx-get="{% url 'dashboard:pos_item_options' i.pk %}" hx-target="#pos-options" @click="opts=true">
+  {% else %}
+  <button class="card p-3 text-left hover:border-[var(--brand)] {% if why %}opacity-50 pointer-events-none{% endif %}" hx-post="{% url 'dashboard:pos_cart' %}" hx-vals='{"act":"add","item_id":"{{ i.pk }}"}' hx-target="#pos-cart" @click="tab='ticket'">
+  {% endif %}
+    <div class="font-semibold leading-tight">{{ i.name }}</div>
+    <div class="text-xs muted mt-0.5">{{ i.category.name }}</div>
+    <div class="mt-2 font-bold tabular">{% money i.effective_price %}{% if i.variations.all %}<span class="text-xs muted font-normal"> +</span>{% endif %}</div>
+    {% if why %}<div class="text-xs text-[var(--bad)] mt-1">{{ why|truncatechars:40 }}</div>{% endif %}
+  </button>
+{% empty %}<div class="col-span-full">{% include "components/empty.html" with title="No dishes found" icon_name="search" %}</div>{% endfor %}
+</div>

@@ -1,0 +1,131 @@
+{% load ui %}{% with m=current_membership %}
+<div class="page-head">
+  <div>
+    <a href="{% url 'dashboard:orders_history' %}" class="text-sm muted inline-flex items-center gap-1">{% icon "chevron-left" 14 %} Orders</a>
+    <h1 class="page-title mt-1 flex flex-wrap items-center gap-2">Order #{{ order.number }} {% badge order.status order.get_status_display %} {% badge order.payment_status order.get_payment_status_display %}</h1>
+    <p class="page-sub">{% if order.table %}Table {{ order.table.number }} · {% endif %}{{ order.get_order_type_display }} · {{ order.get_source_display }} · {{ order.created_at|date:"d M Y, H:i" }}{% if order.customer_name or order.customer_phone %} · {{ order.customer_name }} {{ order.customer_phone }}{% endif %}</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    {% if m|can:"orders.manage" %}
+      {% if order.status == "pending" or order.status == "submitted" or order.status == "confirmed" %}
+        <button class="btn btn-primary" hx-post="{% url 'dashboard:order_action' order.pk 'accept' %}" hx-swap="none">{% icon "check" 16 %} Accept</button>
+        <button class="btn btn-danger" hx-post="{% url 'dashboard:order_action' order.pk 'reject' %}" hx-prompt="Reason for rejecting (shown to the guest)" hx-swap="none">Reject</button>
+      {% endif %}
+      {% if order.is_active %}
+        <button class="btn" @click="picker=true" hx-get="{% url 'dashboard:order_item_picker' order.pk %}" hx-target="#picker">{% icon "plus" 16 %} Add items</button>
+        {% if order.status == "ready" or order.status == "partially_ready" %}<button class="btn" hx-post="{% url 'dashboard:order_action' order.pk 'serve' %}" hx-swap="none">Mark served</button>{% endif %}
+        {% if not order.due_amount %}<button class="btn btn-primary" hx-post="{% url 'dashboard:order_action' order.pk 'complete' %}" hx-swap="none">Complete</button>{% endif %}
+        <button class="btn btn-danger" hx-post="{% url 'dashboard:order_action' order.pk 'cancel' %}" hx-prompt="Cancellation reason" hx-confirm="Cancel the whole order?" hx-swap="none">Cancel order</button>
+      {% endif %}
+    {% endif %}
+    {% if order.due_amount and m|can:"pos.use" %}<a class="btn btn-accent" href="{% url 'dashboard:pos' %}?order={{ order.pk }}">{% icon "card" 16 %} Take payment</a>{% endif %}
+    <a class="btn" href="{% url 'dashboard:order_ticket' order.pk %}" target="_blank">{% icon "print" 16 %} Kitchen ticket</a>
+    <a class="btn" href="{% url 'dashboard:order_receipt' order.pk %}" target="_blank">{% icon "receipt" 16 %} Receipt</a>
+  </div>
+</div>
+
+{% for cr in requests %}{% if cr.status == "pending" %}
+<div class="alert alert-warning mb-3 flex flex-wrap items-center gap-3">
+  <span class="flex-1"><strong>Customer request:</strong> {{ cr.get_kind_display }}{% if cr.order_item %} – {{ cr.order_item.display_name }} ({{ cr.order_item.get_status_display }}){% endif %}{% if cr.requested_quantity %} → qty {{ cr.requested_quantity }}{% endif %}{% if cr.message %} · “{{ cr.message }}”{% endif %}</span>
+  {% if m|can:"orders.manage" %}
+  <button class="btn btn-sm btn-primary" hx-post="{% url 'dashboard:order_resolve_request' order.pk cr.pk %}" hx-vals='{"decision":"approve"}' hx-prompt="Note to guest (optional)" hx-swap="none">Approve</button>
+  <button class="btn btn-sm" hx-post="{% url 'dashboard:order_resolve_request' order.pk cr.pk %}" hx-vals='{"decision":"reject"}' hx-prompt="Reason (shown to guest)" hx-swap="none">Reject</button>{% endif %}
+</div>{% endif %}{% endfor %}
+{% for a in adjustments %}{% if a.status == "pending" %}
+<div class="alert alert-info mb-3 flex flex-wrap items-center gap-3"><span class="flex-1"><strong>Pending financial adjustment:</strong> {{ a.get_kind_display }} {% money a.amount %} · {{ a.reason }}</span>
+  {% if m|can:"orders.discount" %}<button class="btn btn-sm btn-primary" hx-post="{% url 'dashboard:order_resolve_adjustment' order.pk a.pk %}" hx-vals='{"decision":"approve"}' hx-swap="none">Approve</button>
+  <button class="btn btn-sm" hx-post="{% url 'dashboard:order_resolve_adjustment' order.pk a.pk %}" hx-vals='{"decision":"reject"}' hx-swap="none">Reject</button>{% endif %}</div>
+{% endif %}{% endfor %}
+
+<div class="grid xl:grid-cols-3 gap-4">
+  <div class="xl:col-span-2 space-y-4">
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">Items</h2><span class="text-sm muted">Est. ready {{ order.estimated_ready_at|time:"H:i"|default:"—" }}</span></div>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Item</th><th>Station</th><th>Status</th><th class="num">Qty</th><th class="num">Total</th><th class="text-right">Actions</th></tr></thead>
+        <tbody>{% for it in items %}
+        <tr class="{% if not it.is_live %}opacity-50{% endif %}">
+          <td><div class="font-semibold {% if not it.is_live %}line-through{% endif %}">{{ it.display_name }}{% if it.batch > 1 %} <span class="badge plain">Round {{ it.batch }}</span>{% endif %}</div>
+            {% for a in it.addons.all %}<div class="text-xs muted">{{ a.label }}{% if a.price %} (+{% money a.price %}){% endif %}</div>{% endfor %}
+            {% if it.notes %}<div class="text-xs text-[#B4501F] font-semibold">Note: {{ it.notes }}</div>{% endif %}
+            {% if it.promotion_name %}<div class="text-xs text-[var(--ok)]">{{ it.promotion_name }} −{% money it.discount_amount %}</div>{% endif %}
+            {% if it.cancelled_reason %}<div class="text-xs text-[var(--bad)]">{{ it.cancelled_reason }}</div>{% endif %}</td>
+          <td class="text-sm">{{ it.station|default:"—" }}</td>
+          <td>{% badge it.status it.get_status_display %}</td>
+          <td class="num">{% if m|can:"orders.manage" and it.status in "pending accepted preparing" %}
+            <form class="inline-flex" hx-post="{% url 'dashboard:order_item_action' order.pk it.pk 'qty' %}" hx-swap="none"><input type="number" name="quantity" min="1" max="50" value="{{ it.quantity }}" class="input h-8 w-16 text-right" aria-label="Quantity" onchange="htmx.trigger(this.form,'submit')"></form>
+            {% else %}{{ it.quantity }}{% endif %}</td>
+          <td class="num">{% money it.line_total %}</td>
+          <td class="text-right whitespace-nowrap">
+            {% if it.is_live %}
+              {% if it.status == "pending" or it.status == "accepted" %}<button class="btn btn-sm" hx-post="{% url 'dashboard:order_item_action' order.pk it.pk 'preparing' %}" hx-swap="none">Start</button>{% endif %}
+              {% if it.status == "preparing" or it.status == "accepted" %}<button class="btn btn-sm" hx-post="{% url 'dashboard:order_item_action' order.pk it.pk 'ready' %}" hx-swap="none">Ready</button>{% endif %}
+              {% if it.status == "ready" %}<button class="btn btn-sm btn-primary" hx-post="{% url 'dashboard:order_item_action' order.pk it.pk 'served' %}" hx-swap="none">Served</button>{% endif %}
+              {% if m|can:"orders.manage" and it.status != "served" %}<button class="btn btn-sm btn-danger" hx-post="{% url 'dashboard:order_item_action' order.pk it.pk 'remove' %}" hx-prompt="Reason for removing {{ it.name }}" hx-swap="none" aria-label="Remove item">{% icon "trash" 14 %}</button>{% endif %}
+            {% endif %}
+          </td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+
+    <div class="card"><div class="card-head"><h2 class="card-title">Edit history</h2><span class="text-sm muted">Every change, who made it and its effect on the bill</span></div>
+      <div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Change</th><th>By</th><th class="num">Before</th><th class="num">After</th><th>Reason</th></tr></thead><tbody>
+      {% for e in edits %}<tr><td class="text-sm whitespace-nowrap">{{ e.created_at|date:"H:i:s" }}</td>
+        <td class="text-sm"><strong>{{ e.get_action_display }}</strong>{% if e.order_item %} · {{ e.order_item.display_name }}{% endif %}
+          {% if e.old_data.quantity and e.new_data.quantity and e.old_data.quantity != e.new_data.quantity %}<div class="muted text-xs">Qty {{ e.old_data.quantity }} → {{ e.new_data.quantity }}</div>{% endif %}
+          {% if e.old_data.addons != e.new_data.addons and e.new_data.addons %}<div class="muted text-xs">{{ e.old_data.addons|join:", "|default:"no options" }} → {{ e.new_data.addons|join:", " }}</div>{% endif %}</td>
+        <td class="text-sm">{% if e.actor_type == "customer" %}Customer{% else %}{{ e.actor.display_name|default:"System" }}{% endif %}</td>
+        <td class="num text-sm">{% money e.old_total %}</td><td class="num text-sm">{% money e.new_total %}</td><td class="text-sm muted">{{ e.reason|default:"—" }}{% if e.financial_adjustment %} · {% badge e.financial_adjustment.status e.financial_adjustment.get_kind_display %}{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="6" class="muted text-sm text-center py-6">No edits.</td></tr>{% endfor %}</tbody></table></div></div>
+
+    <div class="card"><div class="card-head"><h2 class="card-title">Status timeline</h2></div>
+      <div class="card-pad"><ol class="timeline">{% for h in history %}<li class="tl-step done"><div class="text-sm"><strong>{{ h.to_status|capfirst }}</strong>{% if h.order_item %} · {{ h.order_item.name }}{% endif %} <span class="muted">· {{ h.created_at|date:"H:i:s" }} · {% if h.actor %}{{ h.actor.display_name }}{% else %}{{ h.actor_type }}{% endif %}</span></div>{% if h.note %}<div class="text-xs muted">{{ h.note }}</div>{% endif %}</li>{% endfor %}</ol></div></div>
+  </div>
+
+  <div class="space-y-4">
+    <div class="card card-pad">
+      <h2 class="card-title mb-3">Bill</h2>
+      <div class="kv"><span class="muted">Subtotal</span><span class="tabular">{% money order.subtotal %}</span></div>
+      {% if order.discount_total %}<div class="kv"><span class="muted">Discounts{% if order.coupon %} ({{ order.coupon.code }}){% endif %}</span><span class="tabular text-[var(--ok)]">−{% money order.discount_total %}</span></div>{% endif %}
+      {% if order.service_charge_total %}<div class="kv"><span class="muted">Service charge</span><span class="tabular">{% money order.service_charge_total %}</span></div>{% endif %}
+      {% if order.vat_total %}<div class="kv"><span class="muted">VAT{% if order.tax_inclusive %} (incl.){% endif %}</span><span class="tabular">{% money order.vat_total %}</span></div>{% endif %}
+      {% if order.tax_total %}<div class="kv"><span class="muted">Tax{% if order.tax_inclusive %} (incl.){% endif %}</span><span class="tabular">{% money order.tax_total %}</span></div>{% endif %}
+      {% if order.delivery_fee %}<div class="kv"><span class="muted">Delivery</span><span class="tabular">{% money order.delivery_fee %}</span></div>{% endif %}
+      <div class="kv total"><span>Total</span><span class="tabular">{% money order.total %}</span></div>
+      <div class="kv"><span class="muted">Paid</span><span class="tabular">{% money order.net_paid %}</span></div>
+      <div class="kv font-bold"><span>Due</span><span class="tabular {% if order.due_amount %}text-[var(--accent)]{% endif %}">{% money order.due_amount %}</span></div>
+      {% if order.credit_amount %}<div class="alert alert-warning mt-2">Customer is owed {% money order.credit_amount %} – issue a refund from Payments.</div>{% endif %}
+      {% if m|can:"orders.discount" and order.is_active %}
+      <form class="mt-4 grid grid-cols-[1fr_1fr_auto] gap-2" hx-post="{% url 'dashboard:order_action' order.pk 'discount' %}" hx-swap="none">
+        <input class="input h-9" name="amount" type="number" step="0.01" min="0" placeholder="Discount" value="{% if order.manual_discount %}{{ order.manual_discount }}{% endif %}" aria-label="Discount amount">
+        <input class="input h-9" name="reason" placeholder="Reason" required aria-label="Discount reason"><button class="btn btn-sm h-9">Apply</button></form>
+      <form class="mt-2 grid grid-cols-[1fr_auto] gap-2" hx-post="{% url 'dashboard:order_action' order.pk 'coupon' %}" hx-swap="none">
+        <input class="input h-9" name="code" placeholder="Coupon code" aria-label="Coupon code"><button class="btn btn-sm h-9">Apply</button></form>
+      {% endif %}
+    </div>
+
+    {% if m|can:"orders.manage" %}
+    <div class="card card-pad space-y-3">
+      <h2 class="card-title">Handling</h2>
+      <form hx-post="{% url 'dashboard:order_action' order.pk 'priority' %}" hx-swap="none" hx-trigger="change"><label class="label" for="prio">Priority</label>
+        <select id="prio" class="select" name="priority">{% for v, l in priorities %}<option value="{{ v }}" {% if order.priority == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></form>
+      <form hx-post="{% url 'dashboard:order_action' order.pk 'assign' %}" hx-swap="none" hx-trigger="change"><label class="label" for="asg">Assigned to</label>
+        <select id="asg" class="select" name="user_id"><option value="">Unassigned</option>{% for u in staff %}<option value="{{ u.pk }}" {% if order.assigned_to_id == u.pk %}selected{% endif %}>{{ u.display_name }}</option>{% endfor %}</select></form>
+      {% if order.order_type == "delivery" %}
+      <form class="grid grid-cols-2 gap-2" hx-post="{% url 'dashboard:order_action' order.pk 'delivery' %}" hx-swap="none" hx-trigger="change">
+        <div><label class="label">Delivery</label><select class="select" name="delivery_status">{% for v, l in order.DeliveryStatus.choices %}{% if v %}<option value="{{ v }}" {% if order.delivery_status == v %}selected{% endif %}>{{ l }}</option>{% endif %}{% endfor %}</select></div>
+        <div><label class="label">Driver</label><select class="select" name="driver_id"><option value="">—</option>{% for u in staff %}<option value="{{ u.pk }}" {% if order.driver_id == u.pk %}selected{% endif %}>{{ u.display_name }}</option>{% endfor %}</select></div>
+        <p class="col-span-2 text-sm muted">{{ order.delivery_address }}</p></form>
+      {% endif %}
+      <form hx-post="{% url 'dashboard:order_action' order.pk 'notes' %}" hx-swap="none"><label class="label" for="notes">Order notes (kitchen sees these)</label>
+        <textarea id="notes" class="textarea" name="notes" rows="2">{{ order.notes }}</textarea><button class="btn btn-sm mt-2">Save notes</button></form>
+    </div>
+    {% endif %}
+
+    <div class="card"><div class="card-head"><h2 class="card-title">Payments</h2></div>
+      <div class="card-pad space-y-2">{% for p in payments %}<div class="flex justify-between text-sm"><span>{{ p.get_method_display }}{% if p.transaction_id %} · {{ p.transaction_id }}{% endif %} <span class="muted">{{ p.created_at|time:"H:i" }}</span></span><span class="tabular">{% badge p.status %} {% money p.amount %}</span></div>
+      {% empty %}<p class="text-sm muted">No payments yet.</p>{% endfor %}
+      {% for r in refunds %}<div class="flex justify-between text-sm text-[var(--bad)]"><span>Refund · {{ r.reason }}</span><span>{% badge r.status %} −{% money r.amount %}</span></div>{% endfor %}</div></div>
+  </div>
+</div>
+{% endwith %}

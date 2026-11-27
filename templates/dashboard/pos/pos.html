@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}POS · {{ current_branch.name }}{% endblock %}
+{% block brand_style %}<style>:root{--brand: {{ current_restaurant.brand_color|default:"#1F7A4D" }};}</style>{% endblock %}
+{% block body_attrs %}data-rt-url="/ws/staff/{{ current_branch.pk }}/" data-rt-poll="15000" x-data="{tab:'ticket', modal:false, opts:false}" @pos-placed.window="tab='open'" @pos-paid.window="if($event.detail.due==='0.00' || $event.detail.session){modal=false}"{% endblock %}
+{% block body %}
+<div class="h-screen flex flex-col">
+  <header class="flex items-center gap-3 px-4 h-14 border-b border-[var(--line)] bg-[var(--card)]">
+    <a href="{% url 'accounts:post_login' %}" class="btn btn-ghost btn-icon" aria-label="Back">{% icon "chevron-left" 18 %}</a>
+    <div class="font-extrabold">POS</div><span class="text-sm muted">{{ current_branch.name }}</span><span class="live-dot" data-rt-status></span>
+    <div class="ml-auto flex items-center gap-2">
+      {% if shift %}<span class="badge b-active hidden sm:inline-flex">Shift open since {{ shift.opened_at|time:"H:i" }}</span>
+        <a class="btn btn-sm" href="{% url 'dashboard:shift_report' shift.pk %}">Drawer</a>
+      {% else %}<form method="post" action="{% url 'dashboard:shift_action' 'open' %}" class="flex gap-2">{% csrf_token %}<input class="input h-8 w-28 text-sm" name="opening_cash" type="number" min="0" step="0.01" placeholder="Opening cash" aria-label="Opening cash"><button class="btn btn-sm btn-primary">Open shift</button></form>{% endif %}
+      <a class="btn btn-sm" href="{% url 'dashboard:orders_live' %}">Live orders</a>
+    </div>
+  </header>
+  <div class="flex-1 grid lg:grid-cols-[1fr_420px] min-h-0">
+    <section class="flex flex-col min-h-0 border-r border-[var(--line)]">
+      <div class="p-3 flex gap-2 items-center border-b border-[var(--line)] bg-[var(--card)]">
+        <div class="relative flex-1"><span class="absolute left-3 top-1/2 -translate-y-1/2 muted">{% icon "search" 16 %}</span>
+          <input id="pos-q" class="input pl-9" type="search" name="q" placeholder="Search dish or scan SKU" autofocus aria-label="Search menu" hx-get="{% url 'dashboard:pos_items' %}" hx-trigger="input changed delay:200ms, keyup[key=='Enter']" hx-target="#pos-items"></div>
+      </div>
+      <div class="flex gap-2 overflow-x-auto px-3 py-2 border-b border-[var(--line)]">
+        <button class="chip pos-cat active" hx-get="{% url 'dashboard:pos_items' %}" hx-target="#pos-items" onclick="document.querySelectorAll('.pos-cat').forEach(c=>c.classList.remove('active'));this.classList.add('active')">All</button>
+        {% for c in categories %}<button class="chip pos-cat" hx-get="{% url 'dashboard:pos_items' %}?cat={{ c.pk }}" hx-target="#pos-items" onclick="document.querySelectorAll('.pos-cat,.chip.active').forEach(x=>x.classList.remove('active'));this.classList.add('active')">{{ c.name }}</button>{% endfor %}
+      </div>
+      <div id="pos-items" class="flex-1 overflow-y-auto p-3" hx-get="{% url 'dashboard:pos_items' %}" hx-trigger="load"></div>
+    </section>
+    <aside class="flex flex-col min-h-0 bg-[var(--card)]">
+      <div class="tabs px-3">
+        <button class="tab" :class="tab==='ticket' && 'active'" @click="tab='ticket'">New order</button>
+        <button class="tab" :class="tab==='open' && 'active'" @click="tab='open'; htmx.trigger('#open-orders','refresh')">Open orders & bills</button>
+      </div>
+      <div x-show="tab==='ticket'" class="flex-1 min-h-0 flex flex-col" id="pos-cart" hx-get="{% url 'dashboard:pos_cart' %}" hx-trigger="load, pos-placed from:body"></div>
+      <div x-show="tab==='open'" x-cloak class="flex-1 overflow-y-auto" id="open-orders" hx-get="{% url 'dashboard:pos_open_orders' %}" hx-trigger="load, refresh, pos-paid from:body, pos-placed from:body, rt[detail.type=='order.created'||detail.type=='service.request'||detail.type=='payment.received'] from:body delay:400ms"></div>
+    </aside>
+  </div>
+</div>
+<div class="overlay" x-show="opts" x-cloak @click="opts=false"></div>
+<div class="modal" x-show="opts" x-cloak id="pos-options" @close-options.window="opts=false"></div>
+<div class="overlay" x-show="modal" x-cloak @click="modal=false"></div>
+<div class="modal !w-[min(640px,calc(100vw-2rem))]" x-show="modal" x-cloak id="pos-checkout"></div>
+{% endblock %}
+{% block scripts %}<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var p = new URLSearchParams(location.search);
+  function open(url) { htmx.ajax("GET", url, "#pos-checkout").then(function(){ Alpine.$data(document.body).modal = true; }); }
+  if (p.get("order")) open("{% url 'dashboard:pos_checkout' 0 %}".replace("/0/", "/" + p.get("order") + "/"));
+  if (p.get("session")) open("{% url 'dashboard:pos_session_bill' 0 %}".replace("/0/", "/" + p.get("session") + "/"));
+  document.body.addEventListener("pos-paid", function (e) {
+    if (e.detail && e.detail.order && e.detail.due !== "0.00") htmx.ajax("GET", "{% url 'dashboard:pos_checkout' 0 %}".replace("/0/", "/" + e.detail.order + "/"), "#pos-checkout");
+  });
+});
+</script>{% endblock %}

@@ -1,0 +1,8 @@
+{% load ui %}{% if page_obj and page_obj.paginator.num_pages > 1 %}
+<nav class="flex items-center justify-between gap-2 px-4 py-3 border-t border-[var(--line)] text-sm" aria-label="Pagination">
+  <span class="muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} total</span>
+  <div class="flex gap-2">
+    {% if page_obj.has_previous %}<a class="btn btn-sm" href="{% qs page=page_obj.previous_page_number %}">{% icon "chevron-left" 14 %} Prev</a>{% endif %}
+    {% if page_obj.has_next %}<a class="btn btn-sm" href="{% qs page=page_obj.next_page_number %}">Next {% icon "chevron-right" 14 %}</a>{% endif %}
+  </div>
+</nav>{% endif %}

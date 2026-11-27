@@ -1,0 +1,131 @@
+from django.urls import path
+
+from . import views_core as core
+from . import views_manage as mg
+from . import views_ops as ops
+from . import views_orders as ov
+from . import views_settings as sv
+from .cruds import ALL
+
+app_name = "dashboard"
+
+urlpatterns = [
+    path("", core.home, name="home"),
+    path("switch-branch/", core.switch_branch, name="switch_branch"),
+    path("search/", core.search, name="search"),
+    path("notifications/", core.notifications, name="notifications"),
+    path("notifications/read/", core.notifications_read, name="notifications_read"),
+    path("notifications/count/", core.unread_count, name="unread_count"),
+    path("service-requests/", core.service_requests, name="service_requests"),
+    path("service-requests/<int:pk>/", core.service_request_update, name="service_request_update"),
+    path("onboarding/", core.onboarding, name="onboarding"),
+    # orders
+    path("orders/live/", ov.live, name="orders_live"),
+    path("orders/", ov.history, name="orders_history"),
+    path("orders/requests/", ov.change_requests, name="change_requests"),
+    path("orders/<int:pk>/", ov.detail, name="order_detail"),
+    path("orders/<int:pk>/action/<slug:name>/", ov.action, name="order_action"),
+    path("orders/<int:pk>/items/<int:item_id>/<slug:name>/", ov.item_action, name="order_item_action"),
+    path("orders/<int:pk>/add-items/", ov.add_items, name="order_add_items"),
+    path("orders/<int:pk>/picker/", ov.item_picker, name="order_item_picker"),
+    path("orders/<int:pk>/requests/<int:req_id>/", ov.resolve_request, name="order_resolve_request"),
+    path("orders/<int:pk>/adjustments/<int:adj_id>/", ov.resolve_adjustment, name="order_resolve_adjustment"),
+    path("orders/<int:pk>/receipt/", ov.receipt, name="order_receipt"),
+    path("orders/<int:pk>/ticket/", ov.kitchen_ticket, name="order_ticket"),
+    # kitchen
+    path("kitchen/", ops.kitchen, name="kitchen"),
+    path("kitchen/tickets/", ops.kitchen_tickets, name="kitchen_tickets"),
+    path("kitchen/item/<int:item_id>/<slug:to>/", ops.kitchen_item, name="kitchen_item"),
+    path("kitchen/ticket/<int:ticket_id>/<slug:name>/", ops.kitchen_ticket_action, name="kitchen_ticket_action"),
+    path("kitchen/unavailable/<int:item_id>/", ops.kitchen_unavailable, name="kitchen_unavailable"),
+    # pos / cashier
+    path("pos/", ops.pos, name="pos"),
+    path("pos/items/", ops.pos_items, name="pos_items"),
+    path("pos/items/<int:item_id>/options/", ops.pos_item_options, name="pos_item_options"),
+    path("pos/cart/", ops.pos_cart, name="pos_cart"),
+    path("pos/place/", ops.pos_place, name="pos_place"),
+    path("pos/open/", ops.pos_open_orders, name="pos_open_orders"),
+    path("pos/checkout/<int:pk>/", ops.pos_checkout, name="pos_checkout"),
+    path("pos/pay/<int:pk>/", ops.pos_pay, name="pos_pay"),
+    path("pos/session/<int:session_id>/", ops.pos_session_bill, name="pos_session_bill"),
+    path("pos/session/<int:session_id>/pay/", ops.pos_session_pay, name="pos_session_pay"),
+    path("pos/shift/<slug:name>/", ops.shift_action, name="shift_action"),
+    path("shifts/", ops.shifts, name="shifts"),
+    path("shifts/<int:pk>/", ops.shift_report, name="shift_report"),
+    path("payments/", ops.payments, name="payments"),
+    path("payments/<int:payment_id>/refund/", ops.refund_request, name="refund_request"),
+    path("refunds/<int:refund_id>/", ops.refund_decide, name="refund_decide"),
+    # waiter
+    path("waiter/", ops.waiter, name="waiter"),
+    path("waiter/table/<int:table_id>/", ops.waiter_table, name="waiter_table"),
+    path("waiter/table/<int:table_id>/<slug:name>/", ops.waiter_action, name="waiter_action"),
+    # tables
+    path("tables/", mg.tables, name="tables"),
+    path("tables/new/", mg.table_form, name="table_create"),
+    path("tables/bulk/", mg.tables_bulk, name="tables_bulk"),
+    path("tables/layout/", mg.floor_layout_save, name="floor_layout_save"),
+    path("tables/qr-cards/", mg.qr_cards, name="qr_cards"),
+    path("tables/<int:pk>/", mg.table_detail, name="table_detail"),
+    path("tables/<int:pk>/edit/", mg.table_form, name="table_edit"),
+    path("tables/<int:pk>/delete/", mg.table_delete, name="table_delete"),
+    path("tables/<int:pk>/qr/", mg.table_qr, name="table_qr"),
+    path("tables/<int:pk>/<slug:name>/", mg.table_action, name="table_action"),
+    # menu
+    path("menu/items/", mg.items, name="items"),
+    path("menu/items/new/", mg.item_form, name="item_create"),
+    path("menu/items/<int:pk>/", mg.item_form, name="item_edit"),
+    path("menu/items/<int:pk>/<slug:name>/", mg.item_quick, name="item_quick"),
+    path("menu/options/", mg.addon_groups, name="addon_groups"),
+    path("menu/options/new/", mg.addon_group_form, name="addon_group_create"),
+    path("menu/options/<int:pk>/", mg.addon_group_form, name="addon_group_edit"),
+    path("menu/options/<int:pk>/delete/", mg.addon_group_delete, name="addon_group_delete"),
+    path("menu/categories/reorder/", mg.categories_reorder, name="categories_reorder"),
+    # inventory & purchasing
+    path("inventory/", mg.ingredients, name="ingredients"),
+    path("inventory/new/", mg.ingredient_form, name="ingredient_create"),
+    path("inventory/<int:pk>/edit/", mg.ingredient_form, name="ingredient_edit"),
+    path("inventory/move/", mg.stock_move, name="stock_move"),
+    path("inventory/history/", mg.stock_history, name="stock_history"),
+    path("purchases/", mg.purchases, name="purchases"),
+    path("purchases/new/", mg.purchase_form, name="purchase_create"),
+    path("purchases/<int:pk>/", mg.purchase_detail, name="purchase_detail"),
+    path("purchases/<int:pk>/edit/", mg.purchase_form, name="purchase_edit"),
+    path("purchases/<int:pk>/<slug:name>/", mg.purchase_action, name="purchase_action"),
+    # people
+    path("staff/", mg.staff, name="staff"),
+    path("staff/new/", mg.staff_create, name="staff_create"),
+    path("staff/<int:pk>/", mg.staff_edit, name="staff_edit"),
+    path("clock/", mg.clock, name="clock"),
+    path("customers/", mg.customers, name="customers"),
+    path("customers/<int:pk>/", mg.customer_detail, name="customer_detail"),
+    path("reviews/", mg.reviews, name="reviews"),
+    path("reviews/<int:pk>/", mg.review_respond, name="review_respond"),
+    path("reservations/", mg.reservations, name="reservations"),
+    path("reservations/new/", mg.reservation_create, name="reservation_create"),
+    path("reservations/<int:pk>/<slug:name>/", mg.reservation_action, name="reservation_action"),
+    # settings
+    path("settings/profile/", sv.profile, name="profile"),
+    path("settings/website/", sv.website, name="website"),
+    path("settings/", sv.settings_view, name="settings"),
+    path("settings/notifications/", sv.notification_settings, name="notification_settings"),
+    path("settings/notifications/<int:pk>/retry/", sv.notification_retry, name="notification_retry"),
+    path("settings/audit/", sv.audit_log, name="audit_log"),
+    path("branches/<int:pk>/hours/", sv.branch_hours, name="branch_hours"),
+    path("billing/", sv.billing, name="billing"),
+    path("billing/<slug:name>/", sv.billing_action, name="billing_action"),
+    path("integrations/", sv.integrations, name="integrations"),
+    path("integrations/new/", sv.integration_form, name="integration_create"),
+    path("integrations/<int:pk>/", sv.integration_detail, name="integration_detail"),
+    path("integrations/<int:pk>/edit/", sv.integration_form, name="integration_edit"),
+    path("integrations/<int:pk>/<slug:name>/", sv.integration_action, name="integration_action"),
+    path("webhooks/new/", sv.webhook_form, name="webhook_create"),
+    path("webhooks/<int:pk>/", sv.webhook_form, name="webhook_edit"),
+    path("webhooks/<int:pk>/<slug:name>/", sv.webhook_action, name="webhook_action"),
+    path("api-keys/new/", sv.api_key_create, name="api_key_create"),
+    path("api-keys/<int:pk>/revoke/", sv.api_key_revoke, name="api_key_revoke"),
+    path("reports/", sv.reports, name="reports"),
+    path("reports/export/<slug:kind>/", sv.reports_export, name="reports_export"),
+]
+
+for crud in ALL:
+    urlpatterns += crud.urls()

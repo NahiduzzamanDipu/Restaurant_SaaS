@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% load ui static %}
+{% block title %}{% block page_title %}{{ restaurant.name }}{% endblock %}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex"><meta name="theme-color" content="{{ restaurant.brand_color }}">{% endblock %}
+{% block head %}<script src="{% static 'js/qr.js' %}?v=3"></script>{% endblock %}
+{% block brand_style %}<style>:root{--brand: {{ restaurant.brand_color }}; --accent: {{ restaurant.accent_color }};}</style>{% endblock %}
+{% block body %}
+<div class="qr-app" x-data="{sheet:false, svc:false}" @close-sheet.window="sheet=false" @keydown.escape.window="sheet=false; svc=false">
+  {% block app %}{% endblock %}
+  <div class="overlay" x-show="sheet || svc" x-cloak x-transition.opacity @click="sheet=false; svc=false"></div>
+  <div class="sheet" x-show="sheet" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="translate-y-full" x-transition:enter-end="translate-y-0" role="dialog" aria-modal="true" aria-label="Details">
+    <div class="sheet-grip"></div><div id="sheet"></div>
+  </div>
+  {% block service_sheet %}{% endblock %}
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "storefront/site/base.html" %}
+{% block page_title %}Reserve a table · {{ restaurant.name }}{% endblock %}
+{% block content %}
+<section class="container mt-8 max-w-2xl">
+  <h1 class="h-display">Reserve a table</h1>
+  {% if disabled %}<p class="muted mt-4">Online reservations aren't available. Please call {{ restaurant.phone|default:"the restaurant" }}.</p>
+  {% else %}
+  <p class="muted mt-2">We'll confirm by SMS.{% if restaurant.settings.reservation_deposit %} A deposit of {{ restaurant.currency_symbol }}{{ restaurant.settings.reservation_deposit }} may be required.{% endif %}</p>
+  <form method="post" class="card card-pad mt-6 grid sm:grid-cols-2 gap-x-4">{% csrf_token %}
+    <div class="form-field sm:col-span-2"><label class="label" for="branch">Branch</label><select id="branch" class="select" name="branch" required>{% for b in branches %}<option value="{{ b.pk }}" {% if request.POST.branch == b.pk|stringformat:'s' %}selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></div>
+    <div class="form-field"><label class="label" for="date">Date</label><input id="date" class="input" type="date" name="date" min="{{ today }}" value="{{ request.POST.date|default:today }}" required></div>
+    <div class="form-field"><label class="label" for="time">Time</label><input id="time" class="input" type="time" name="time" value="{{ request.POST.time|default:'19:30' }}" required></div>
+    <div class="form-field"><label class="label" for="party">Guests</label><input id="party" class="input" type="number" min="1" max="50" name="party_size" value="{{ request.POST.party_size|default:2 }}" required></div>
+    <div class="form-field"><label class="label" for="name">Your name</label><input id="name" class="input" name="name" value="{{ request.POST.name }}" required autocomplete="name"></div>
+    <div class="form-field"><label class="label" for="phone">Phone</label><input id="phone" class="input" type="tel" name="phone" value="{{ request.POST.phone }}" required autocomplete="tel" inputmode="tel"></div>
+    <div class="form-field"><label class="label" for="email">Email (optional)</label><input id="email" class="input" type="email" name="email" value="{{ request.POST.email }}" autocomplete="email"></div>
+    <div class="form-field sm:col-span-2"><label class="label" for="sr">Special request</label><textarea id="sr" class="textarea" name="special_request" rows="2" placeholder="Birthday, high chair, window seat…">{{ request.POST.special_request }}</textarea></div>
+    <button class="btn btn-primary btn-lg sm:col-span-2">Request reservation</button>
+  </form>{% endif %}
+</section>
+{% endblock %}

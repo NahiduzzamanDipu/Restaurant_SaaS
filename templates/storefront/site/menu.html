@@ -1,0 +1,19 @@
+{% extends "storefront/site/base.html" %}{% load ui %}
+{% block page_title %}Menu · {{ restaurant.name }}{% endblock %}
+{% block extra_meta %}<script type="application/ld+json">{"@context":"https://schema.org","@type":"Menu","name":"{{ restaurant.name|escapejs }} menu","hasMenuSection":[{% for c, rows in cats %}{"@type":"MenuSection","name":"{{ c.name|escapejs }}","hasMenuItem":[{% for i, why in rows %}{"@type":"MenuItem","name":"{{ i.name|escapejs }}","description":"{{ i.description|truncatechars:120|escapejs }}","offers":{"@type":"Offer","price":"{{ i.effective_price }}","priceCurrency":"{{ restaurant.currency }}"}}{% if not forloop.last %},{% endif %}{% endfor %}]}{% if not forloop.last %},{% endif %}{% endfor %}]}</script>{% endblock %}
+{% block content %}
+<section class="container mt-8">
+  <div class="flex flex-wrap items-end justify-between gap-4"><div><h1 class="h-display">Menu</h1><p class="muted mt-2">Prices in {{ restaurant.currency }}{% if not restaurant.settings.tax_inclusive and restaurant.settings.vat_rate %}, VAT {{ restaurant.settings.vat_rate|floatformat:"-2" }}% extra{% endif %}.</p></div>
+  {% if branches|length > 1 %}<form><select class="select" name="branch" onchange="this.form.submit()" aria-label="Branch"><option value="">All branches</option>{% for b in branches %}<option value="{{ b.slug }}" {% if branch.pk == b.pk %}selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></form>{% endif %}</div>
+  <nav class="flex gap-2 overflow-x-auto py-4 sticky top-16 z-20 bg-[var(--surface)]" aria-label="Categories">{% for c, rows in cats %}<a class="chip" href="#cat-{{ c.slug }}">{{ c.name }}</a>{% endfor %}</nav>
+  {% for c, rows in cats %}
+  <section id="cat-{{ c.slug }}" class="mt-6 scroll-mt-32"><h2 class="h2">{{ c.name }} {% if c.name_bn %}<span class="bn text-lg muted font-normal">· {{ c.name_bn }}</span>{% endif %}</h2>{% if c.description %}<p class="muted">{{ c.description }}</p>{% endif %}
+    <div class="grid md:grid-cols-2 gap-3 mt-4">{% for i, why in rows %}
+      <div class="food-card {% if why %}unavailable{% endif %}">{% if i.image %}<img class="thumb" src="{{ i.image.url }}" alt="{{ i.name }}" loading="lazy">{% else %}<div class="thumb food-ph">{{ i.name|first }}</div>{% endif %}
+        <div class="min-w-0 flex-1"><div class="flex justify-between gap-2"><h3 class="font-bold">{{ i.name }}</h3><span class="font-extrabold whitespace-nowrap">{% if i.has_discount %}<s class="muted text-xs font-normal">{% money i.price %}</s> {% endif %}{% money i.effective_price %}</span></div>
+          {% if i.name_bn %}<div class="bn text-sm muted">{{ i.name_bn }}</div>{% endif %}<p class="text-sm muted truncate-2 mt-1">{{ i.description }}</p>
+          <div class="flex flex-wrap gap-1 mt-2">{% for t in i.dietary_tags %}<span class="badge plain text-[11px]">{{ t }}</span>{% endfor %}{% if why %}<span class="badge b-cancelled text-[11px]">{{ why|truncatechars:40 }}</span>{% endif %}</div></div></div>
+    {% endfor %}</div></section>
+  {% empty %}{% include "components/empty.html" with title="Menu coming soon" icon_name="menu" %}{% endfor %}
+</section>
+{% endblock %}

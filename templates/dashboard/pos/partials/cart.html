@@ -1,0 +1,43 @@
+{% load ui %}<div class="flex-1 overflow-y-auto p-3">
+  <form class="grid grid-cols-2 gap-2 mb-3" hx-post="{% url 'dashboard:pos_cart' %}" hx-target="#pos-cart" hx-trigger="change">
+    <input type="hidden" name="act" value="meta">
+    <div><label class="label">Order type</label><select class="select" name="order_type">
+      <option value="dine_in" {% if cart.order_type == "dine_in" %}selected{% endif %}>Dine-in</option><option value="takeaway" {% if cart.order_type == "takeaway" %}selected{% endif %}>Takeaway</option><option value="pickup" {% if cart.order_type == "pickup" %}selected{% endif %}>Pickup</option>{% if current_restaurant.settings.delivery_enabled %}<option value="delivery" {% if cart.order_type == "delivery" %}selected{% endif %}>Delivery</option>{% endif %}</select></div>
+    <div><label class="label">Table</label><select class="select" name="table_id" {% if cart.order_type != "dine_in" %}disabled{% endif %}><option value="">No table</option>{% for t in tables %}<option value="{{ t.pk }}" {% if cart.table_id == t.pk %}selected{% endif %}>{{ t.label }} · {{ t.get_status_display }}</option>{% endfor %}</select></div>
+    <div><label class="label">Customer phone</label><input class="input" name="phone" value="{{ cart.phone }}" placeholder="Optional"></div>
+    <div><label class="label">Name</label><input class="input" name="name" value="{{ cart.name }}" placeholder="Optional"></div>
+    <div><label class="label">Coupon</label><input class="input" name="coupon" value="{{ cart.coupon }}" placeholder="Code"></div>
+    <div><label class="label">Order note</label><input class="input" name="notes" value="{{ cart.notes }}" placeholder="Kitchen note"></div>
+  </form>
+  {% if preview.coupon_error %}<div class="alert alert-error mb-2 text-sm">{{ preview.coupon_error }}</div>{% endif %}
+  {% for r in preview.lines %}
+  <div class="flex gap-2 items-start py-2 border-b border-[var(--line)]">
+    <div class="flex-1 min-w-0">
+      {% if r.quote %}<div class="font-semibold">{{ r.quote.menu_item.name }}{% if r.quote.variation %} ({{ r.quote.variation.name }}){% endif %}</div>
+        {% for a, g in r.quote.addons %}<div class="text-xs muted">{{ g.name }}: {{ a.name }}</div>{% endfor %}
+        {% if r.quote.notes %}<div class="text-xs text-[#B4501F]">{{ r.quote.notes }}</div>{% endif %}
+        {% if r.quote.discount %}<div class="text-xs text-[var(--ok)]">{{ r.quote.promotion_name }} −{% money r.quote.discount %}</div>{% endif %}
+      {% else %}<div class="font-semibold text-[var(--bad)]">{{ r.error }}</div>{% endif %}
+    </div>
+    <div class="stepper scale-90 origin-right">
+      <button hx-post="{% url 'dashboard:pos_cart' %}" hx-vals='{"act":"dec","key":"{{ r.line.key }}"}' hx-target="#pos-cart" aria-label="Decrease">−</button>
+      <span>{{ r.line.quantity }}</span>
+      <button hx-post="{% url 'dashboard:pos_cart' %}" hx-vals='{"act":"inc","key":"{{ r.line.key }}"}' hx-target="#pos-cart" aria-label="Increase">+</button>
+    </div>
+    <div class="w-20 text-right font-semibold tabular">{% if r.quote %}{% money r.quote.line_total %}{% endif %}</div>
+  </div>
+  {% empty %}{% include "components/empty.html" with title="Ticket is empty" text="Tap dishes on the left to add them." icon_name="cart" %}{% endfor %}
+</div>
+<div class="border-t border-[var(--line)] p-3">
+  {% with t=preview.totals %}
+  <div class="kv"><span class="muted">Subtotal</span><span class="tabular">{% money t.subtotal %}</span></div>
+  {% if t.discount_total %}<div class="kv"><span class="muted">Discount</span><span class="tabular text-[var(--ok)]">−{% money t.discount_total %}</span></div>{% endif %}
+  {% if t.service_charge_total %}<div class="kv"><span class="muted">Service charge</span><span class="tabular">{% money t.service_charge_total %}</span></div>{% endif %}
+  {% if t.vat_total or t.tax_total %}<div class="kv"><span class="muted">VAT / tax</span><span class="tabular">{% money t.vat_total|add:t.tax_total %}</span></div>{% endif %}
+  <div class="kv total"><span>Total</span><span class="tabular">{% money t.total %}</span></div>
+  {% endwith %}
+  <div class="grid grid-cols-[auto_1fr] gap-2 mt-3">
+    <button class="btn btn-lg" hx-post="{% url 'dashboard:pos_cart' %}" hx-vals='{"act":"clear"}' hx-target="#pos-cart" {% if not cart.lines %}disabled{% endif %}>Clear</button>
+    <button class="btn btn-primary btn-lg" hx-post="{% url 'dashboard:pos_place' %}" hx-vals='{"idem":"{{ request.session.session_key }}-{{ cart.lines|length }}-{% now "U" %}"}' hx-swap="none" {% if not cart.lines or preview.has_errors %}disabled{% endif %}>Send to kitchen</button>
+  </div>
+</div>

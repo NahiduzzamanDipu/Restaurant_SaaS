@@ -1,0 +1,7 @@
+{% load ui %}<div x-data="{method:'{{ methods.0.0 }}'}" class="grid sm:grid-cols-2 gap-3">
+  <div class="sm:col-span-2"><span class="label">Method</span><div class="flex flex-wrap gap-2">
+    {% for v, l in methods %}<label class="chip cursor-pointer" :class="method==='{{ v }}' && 'active'"><input class="sr-only" type="radio" name="method" value="{{ v }}" x-model="method" {% if forloop.first %}checked{% endif %}>{{ l }}</label>{% endfor %}</div></div>
+  <div><label class="label">Amount</label><input class="input text-lg font-bold" type="number" step="0.01" min="0.01" name="amount" value="{{ amount }}" required></div>
+  <div x-show="method==='cash'"><label class="label">Cash tendered</label><input class="input" type="number" step="0.01" min="0" name="tendered" placeholder="For change"></div>
+  <div x-show="method!=='cash'" x-cloak><label class="label">Transaction ID <span x-show="['bkash','nagad','rocket','bank','online'].includes(method)" class="text-[var(--bad)]">*</span></label><input class="input" name="transaction_id" placeholder="e.g. 8N7A6D5F"></div>
+</div>

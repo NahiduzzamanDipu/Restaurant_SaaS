@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% load ui %}
+{% block body %}<div class="min-h-screen grid place-items-center p-6"><div class="card card-pad max-w-md text-center">
+<div class="empty-icon">{% icon "shield" 22 %}</div>
+{% if reason == "no_membership" %}<h1 class="text-xl font-extrabold">No restaurant workspace</h1><p class="muted mt-2">Your account isn't linked to an active restaurant. Ask the owner to invite you, or create your own restaurant.</p>
+<div class="flex gap-2 justify-center mt-5"><a class="btn btn-primary" href="{% url 'accounts:register' %}">Create a restaurant</a><form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="btn">Sign out</button></form></div>
+{% else %}<h1 class="text-xl font-extrabold">You don't have access</h1><p class="muted mt-2">Your role doesn't include this area. Ask a manager if you need it.</p><a class="btn mt-5" href="{% url 'accounts:post_login' %}">Go to my home</a>{% endif %}
+</div></div>{% endblock %}

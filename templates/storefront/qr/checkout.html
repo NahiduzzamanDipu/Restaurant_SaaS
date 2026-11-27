@@ -1,0 +1,32 @@
+{% extends "storefront/qr/base.html" %}{% load ui %}
+{% block page_title %}Your order · {{ restaurant.name }}{% endblock %}
+{% block app %}
+<header class="qr-header border-b border-[var(--line)]">{% include "storefront/qr/partials/header.html" with back=ctx.urls.menu %}</header>
+<div class="px-4 pt-4 pb-40" hx-on::after-swap="if(event.detail.target.id==='cart-body'){location.reload()}">
+  <h1 class="text-2xl font-extrabold mb-3">Your order</h1><div id="cart-bar" hidden></div>
+  {% include "storefront/qr/partials/cart_body.html" %}
+  {% if preview.count %}
+  <form id="place" class="card card-pad mt-3 space-y-3" hx-post="{{ ctx.urls.place }}" hx-swap="none" hx-disabled-elt="#place-btn">
+    <input type="hidden" name="idem" value="{{ idem }}">
+    {% if existing %}<div class="alert alert-info">These items will be added to your table's open order <strong>#{{ existing.number }}</strong> so you get one bill.
+      <label class="check mt-2"><input type="checkbox" name="mode" value="new"> Place as a separate order instead</label></div>{% endif %}
+    {% if customer %}<div class="text-sm">Ordering as <strong>{{ customer.name|default:customer.phone }}</strong> · {{ customer.points_balance }} points</div>
+      {% if customer.points_balance >= settings.loyalty_min_redeem and settings.loyalty_enabled %}<div><label class="label" for="redeem">Redeem points</label><input id="redeem" class="input" type="number" name="redeem" min="0" max="{{ customer.points_balance }}" placeholder="0"><p class="text-xs muted mt-1">1 point = {{ restaurant.currency_symbol }}{{ settings.loyalty_point_value }} · minimum {{ settings.loyalty_min_redeem }}</p></div>{% endif %}
+    {% endif %}
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="label" for="name">Name{% if ctx.mode == "qr" %} <span class="muted font-normal">(optional)</span>{% endif %}</label><input id="name" class="input" name="name" autocomplete="name" value="{{ customer.name|default:'' }}" {% if ctx.mode == "online" %}required{% endif %}></div>
+      <div><label class="label" for="phone">Phone{% if ctx.mode == "qr" %} <span class="muted font-normal">(for updates)</span>{% endif %}</label><input id="phone" class="input" type="tel" inputmode="tel" name="phone" autocomplete="tel" value="{{ customer.phone|default:'' }}" {% if ctx.mode == "online" %}required{% endif %}></div>
+    </div>
+    {% if ctx.mode == "online" %}
+      {% if cart.order_type == "delivery" %}<div><label class="label" for="address">Delivery address</label><textarea id="address" class="textarea" name="address" rows="2" required autocomplete="street-address"></textarea>{% if settings.min_delivery_order %}<p class="text-xs muted mt-1">Minimum order {{ restaurant.currency_symbol }}{{ settings.min_delivery_order }}</p>{% endif %}</div>
+      {% else %}<div><label class="label" for="pickup">Pickup time (today)</label><input id="pickup" class="input" type="time" name="pickup_time"></div>{% endif %}
+      <p class="text-xs muted">Pay at pickup or on delivery (cash, bKash, Nagad).</p>
+    {% else %}<p class="text-xs muted">You'll pay at the end of your meal – tap <strong>Request bill</strong> on the order screen.</p>{% endif %}
+  </form>
+  {% endif %}
+</div>
+{% if preview.count %}
+<div class="cart-bar"><button id="place-btn" form="place" type="submit" {% if preview.has_errors %}disabled style="opacity:.5"{% endif %}>
+  <span>{% if existing %}Add to order #{{ existing.number }}{% else %}Place order{% endif %}</span><span class="tabular">{% money preview.totals.total %}</span></button></div>
+{% endif %}
+{% endblock %}

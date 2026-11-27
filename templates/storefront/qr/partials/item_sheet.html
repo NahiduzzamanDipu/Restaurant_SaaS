@@ -1,0 +1,39 @@
+{% load ui %}
+<form class="pb-2" hx-post="{{ ctx.urls.cart }}" hx-target="#cart-bar" hx-swap="outerHTML"
+      hx-on::after-request="if(event.detail.successful){window.dispatchEvent(new CustomEvent('close-sheet')); if(document.getElementById('cart-body')) location.reload()}"
+      x-data="itemSheet({{ item.effective_price|stringformat:'s' }}, {{ line.quantity|default:1 }}, '{{ restaurant.currency_symbol }}')" @change="recalc()" x-init="recalc()">
+  <input type="hidden" name="act" value="add"><input type="hidden" name="item_id" value="{{ item.pk }}">{% if line %}<input type="hidden" name="key" value="{{ line.key }}">{% endif %}
+  {% if item.image %}<img src="{{ item.image.url }}" alt="{{ item.name }}" class="w-full aspect-[16/10] object-cover">{% else %}<div class="food-ph w-full aspect-[16/7] text-6xl">{{ item.name|first }}</div>{% endif %}
+  <div class="px-5 pt-4">
+    <h2 class="text-xl font-extrabold leading-tight">{{ item.name }}</h2>
+    {% if item.name_bn %}<div class="bn muted">{{ item.name_bn }}</div>{% endif %}
+    <p class="text-sm ink-2 mt-2">{{ item.description }}</p>
+    <div class="flex flex-wrap gap-1.5 mt-2">{% for t in item.dietary_tags %}<span class="badge plain">{{ t }}</span>{% endfor %}<span class="badge plain">{% icon "clock" 12 %} ~{{ item.prep_time_minutes }} min</span>{% if item.calories %}<span class="badge plain">{{ item.calories }} kcal</span>{% endif %}</div>
+    {% if item.allergens %}<p class="text-xs mt-2 text-[#B4501F] font-semibold">Contains: {{ item.allergens|join:", " }}</p>{% endif %}
+    {% if item.ingredients_text %}<p class="text-xs muted mt-1">Ingredients: {{ item.ingredients_text }}</p>{% endif %}
+    {% if why %}<div class="alert alert-error mt-4">{{ why }}</div>{% else %}
+    <div class="mt-5">
+      {% if item.variations.all %}
+      <fieldset class="mb-5"><legend class="font-bold mb-2">Choose size <span class="badge b-pending">Required</span></legend><div class="grid gap-2">
+        {% for v in item.variations.all %}<label class="opt {% if not v.is_available %}opacity-50{% endif %}"><span class="flex items-center gap-3"><input type="radio" name="variation_id" value="{{ v.pk }}" data-price="{{ v.price }}" {% if line.variation_id == v.pk|stringformat:'s' %}checked{% elif not line and v.is_default %}checked{% elif not line and forloop.first %}checked{% endif %} {% if not v.is_available %}disabled{% endif %}>{{ v.name }}{% if v.name_bn %} <span class="bn muted text-sm">{{ v.name_bn }}</span>{% endif %}</span><span class="tabular font-semibold">{% money v.price %}</span></label>{% endfor %}</div></fieldset>
+      {% endif %}
+      {% for g in item.addon_groups.all %}
+      <fieldset class="mb-5" data-max="{{ g.effective_max }}" data-min="{{ g.effective_min }}" data-name="{{ g.name }}">
+        <legend class="font-bold mb-2">{{ g.name }} {% if g.effective_min %}<span class="badge b-pending">Required</span>{% else %}<span class="text-xs muted font-semibold">Optional</span>{% endif %}{% if g.effective_max > 1 %} <span class="text-xs muted font-semibold">· up to {{ g.effective_max }}</span>{% endif %}</legend>
+        <div class="grid gap-2">{% for a in g.addons.all %}
+          <label class="opt {% if not a.is_available %}opacity-50{% endif %}"><span class="flex items-center gap-3">
+            <input type="{% if g.selection_type == 'single' %}radio{% else %}checkbox{% endif %}" name="addon_ids" value="{{ a.pk }}" data-price="{{ a.price }}" {% if a.pk in selected %}checked{% elif not line and a.is_default and g.selection_type == 'single' %}checked{% endif %} {% if not a.is_available %}disabled{% endif %}>
+            {{ a.name }}{% if a.name_bn %} <span class="bn muted text-sm">{{ a.name_bn }}</span>{% endif %}</span><span class="tabular text-sm">{% if a.price %}+{% money a.price %}{% endif %}</span></label>{% endfor %}</div>
+      </fieldset>
+      {% endfor %}
+      {% if item.allow_special_instructions %}<label class="font-bold block mb-2" for="notes-{{ item.pk }}">Special instructions</label>
+      <textarea id="notes-{{ item.pk }}" class="textarea mb-4" name="notes" rows="2" maxlength="255" placeholder="e.g. less spicy, no onion">{{ line.notes }}</textarea>{% endif %}
+    </div>{% endif %}
+  </div>
+  {% if not why %}
+  <div class="sticky bottom-0 bg-[var(--card)] px-5 pt-3 pb-1 border-t border-[var(--line)] flex items-center gap-3">
+    <div class="stepper"><button type="button" @click="qty=Math.max(1,qty-1); recalc()" aria-label="Decrease">−</button><span x-text="qty"></span><button type="button" @click="qty=Math.min(50,qty+1); recalc()" aria-label="Increase">+</button></div>
+    <input type="hidden" name="quantity" :value="qty">
+    <button class="btn btn-primary btn-lg flex-1" :disabled="!valid" type="submit"><span x-text="valid ? '{% if line %}Update{% else %}Add{% endif %} · ' + fmt(total) : msg"></span></button>
+  </div>{% endif %}
+</form>

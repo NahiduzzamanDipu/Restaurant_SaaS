@@ -1,0 +1,18 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">{{ title }}</h1></div>{% if preview_url %}<a class="btn" href="{{ preview_url }}" target="_blank">{% icon "globe" 16 %} View website</a>{% endif %}</div>
+<div class="tabs mb-4">
+  <a class="tab {% if tab == 'profile' %}active{% endif %}" href="{% url 'dashboard:profile' %}">Profile</a>
+  <a class="tab {% if tab == 'settings' %}active{% endif %}" href="{% url 'dashboard:settings' %}">Tax, payments & operations</a>
+  <a class="tab {% if tab == 'website' %}active{% endif %}" href="{% url 'dashboard:website' %}">Website & branding</a>
+  <a class="tab" href="{% url 'dashboard:notification_settings' %}">Notifications</a>
+  <a class="tab" href="{% url 'dashboard:audit_log' %}">Audit log</a>
+  <a class="tab" href="{% url 'dashboard:onboarding' %}">Setup checklist</a>
+</div>
+<form method="post" {% if multipart %}enctype="multipart/form-data"{% endif %} class="card card-pad max-w-5xl" novalidate>{% csrf_token %}
+  {% if tab == "settings" %}<div class="alert alert-info mb-4">Rates are copied onto each order when it is placed, so changing them never alters existing bills.</div>{% endif %}
+  {% include "components/form_fields.html" %}
+  <button class="btn btn-primary">Save changes</button>
+</form>
+{% endblock %}

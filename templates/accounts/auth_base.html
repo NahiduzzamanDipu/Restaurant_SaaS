@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% load ui %}
+{% block body %}
+<div class="min-h-screen grid lg:grid-cols-2">
+  <div class="hidden lg:flex flex-col justify-between p-12 text-white" style="background:#1E1B18">
+    <a href="/" class="flex items-center gap-2 font-extrabold text-lg"><span class="w-9 h-9 rounded-xl grid place-items-center" style="background:var(--brand)">T</span>{{ PLATFORM_NAME }}</a>
+    <div>
+      <p class="display text-4xl leading-tight max-w-md">From the first scan to the final bill — one order, every screen, in real time.</p>
+      <ul class="mt-8 space-y-3 text-[15px] text-[#D6CEC3]">
+        <li class="flex gap-3">{% icon "qr" 20 %} QR table ordering without a waiter</li>
+        <li class="flex gap-3">{% icon "kitchen" 20 %} Kitchen display with station routing</li>
+        <li class="flex gap-3">{% icon "pos" 20 %} POS, split bills, bKash · Nagad · cash</li>
+        <li class="flex gap-3">{% icon "chart" 20 %} Inventory, recipes and live analytics</li>
+      </ul>
+    </div>
+    <p class="text-sm text-[#8D8377]">Built for restaurants in Bangladesh and beyond.</p>
+  </div>
+  <div class="flex items-center justify-center p-6">
+    <div class="w-full max-w-md">{% block card %}{% endblock %}</div>
+  </div>
+</div>
+{% endblock %}

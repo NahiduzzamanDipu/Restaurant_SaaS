@@ -1,0 +1,6 @@
+{% load ui %}<div class="empty">
+  <div class="empty-icon">{% icon icon_name|default:"sparkle" 22 %}</div>
+  <h3>{{ title|default:"Nothing here yet" }}</h3>
+  {% if text %}<p class="text-sm">{{ text }}</p>{% endif %}
+  {% if action_url %}<a href="{{ action_url }}" class="btn btn-primary mt-4">{% icon "plus" 16 %} {{ action_label|default:"Add" }}</a>{% endif %}
+</div>

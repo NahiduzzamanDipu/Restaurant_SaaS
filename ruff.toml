@@ -1,0 +1,6 @@
+line-length = 120
+target-version = "py312"
+extend-exclude = ["migrations", ".venv"]
+[lint]
+select = ["E", "F", "B", "I"]
+ignore = ["E501", "B008", "E731", "B904", "I001", "E741"]

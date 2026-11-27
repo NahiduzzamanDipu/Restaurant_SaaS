@@ -1,0 +1,6 @@
+{% extends "dashboard/base.html" %}
+{% block page_title %}Bulk create tables{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="text-sm muted" href="{% url 'dashboard:tables' %}">← Tables</a><h1 class="page-title">Bulk create tables</h1><p class="page-sub">Each new table gets its own secure QR code for {{ current_branch.name }}.</p></div></div>
+<form method="post" class="card card-pad max-w-xl">{% csrf_token %}{% include "components/form_fields.html" %}<button class="btn btn-primary">Create tables</button></form>
+{% endblock %}

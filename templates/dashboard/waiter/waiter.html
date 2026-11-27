@@ -1,0 +1,8 @@
+{% extends "dashboard/waiter/base.html" %}
+{% block title %}Waiter · {{ current_branch.name }}{% endblock %}
+{% block content %}
+<div class="px-4 pt-3 flex gap-2"><a class="chip {% if not mine %}active{% endif %}" href="?">All tables</a><a class="chip {% if mine %}active{% endif %}" href="?mine=1">My tables</a></div>
+<div id="wboard" hx-get="{% url 'dashboard:waiter' %}?partial=1{% if mine %}&mine=1{% endif %}" hx-trigger="rt[detail.type!='notification'] from:body delay:300ms">
+{% include "dashboard/waiter/partials/board.html" %}
+</div>
+{% endblock %}

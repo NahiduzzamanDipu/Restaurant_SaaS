@@ -1,0 +1,18 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Notifications{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Notifications</h1><p class="page-sub">SMS/email templates and delivery log. Enable SMS in Settings and configure BulkSMSBD under Integrations.</p></div></div>
+<div class="grid xl:grid-cols-3 gap-4">
+  <div class="space-y-4">
+    <form method="post" class="card card-pad">{% csrf_token %}<h2 class="card-title mb-3">Custom template</h2>{% include "components/form_fields.html" with grid="" %}<p class="text-xs muted mb-3">Variables: {% templatetag openvariable %} restaurant.name {% templatetag closevariable %}, {% templatetag openvariable %} order.number {% templatetag closevariable %}, {% templatetag openvariable %} link {% templatetag closevariable %}, {% templatetag openvariable %} reservation.code {% templatetag closevariable %}…</p><button class="btn btn-primary">Save template</button></form>
+    <div class="card"><div class="card-head"><h2 class="card-title">Your templates</h2></div><div class="card-pad space-y-2 text-sm">{% for t in templates %}<div><strong>{{ t.get_event_display }}</strong> · {{ t.channel }}<div class="muted">{{ t.body|truncatechars:90 }}</div></div>{% empty %}<p class="muted">Using platform defaults.</p>{% endfor %}</div></div>
+    <details class="card card-pad"><summary class="font-semibold cursor-pointer">Default templates</summary><div class="space-y-2 mt-2 text-sm">{% for e, c, b in defaults %}<div><strong>{{ e }}</strong> · {{ c }}<div class="muted">{{ b }}</div></div>{% endfor %}</div></details>
+  </div>
+  <div class="card xl:col-span-2"><div class="card-head"><h2 class="card-title">Delivery log</h2>
+    <div class="flex gap-2"><a class="chip {% if not request.GET.status %}active{% endif %}" href="?">All</a><a class="chip {% if request.GET.status == 'failed' %}active{% endif %}" href="?status=failed">Failed</a><a class="chip {% if request.GET.status == 'sent' %}active{% endif %}" href="?status=sent">Sent</a></div></div>
+    <div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Event</th><th>Channel</th><th>To</th><th>Status</th><th>Tries</th><th></th></tr></thead><tbody>
+    {% for l in page_obj %}<tr><td class="text-sm whitespace-nowrap">{{ l.created_at|date:"d M H:i" }}</td><td class="text-sm">{{ l.get_event_display }}</td><td>{{ l.channel }}</td><td class="text-sm">{{ l.recipient }}</td><td>{% badge l.status %}{% if l.error %}<div class="text-xs text-[var(--bad)]">{{ l.error|truncatechars:60 }}</div>{% endif %}</td><td>{{ l.attempts }}</td>
+      <td>{% if l.status == "failed" %}<form method="post" action="{% url 'dashboard:notification_retry' l.pk %}">{% csrf_token %}<button class="btn btn-sm">Retry</button></form>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="7">{% include "components/empty.html" with title="No messages sent yet" icon_name="mail" %}</td></tr>{% endfor %}</tbody></table></div>{% include "components/pagination.html" %}</div>
+</div>
+{% endblock %}

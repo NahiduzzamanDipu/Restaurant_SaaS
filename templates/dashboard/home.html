@@ -1,0 +1,79 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Dashboard{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1 class="page-title">Good {% now "A" as ampm %}{% if ampm == "AM" %}morning{% else %}evening{% endif %}, {{ request.user.display_name }}</h1>
+    <p class="page-sub">{{ current_branch.name }} · {% now "l, d F" %}</p></div>
+  <div class="flex gap-2"><a class="btn" href="{% url 'dashboard:orders_live' %}">{% icon "live" 16 %} Live orders</a>
+    {% if current_membership|can:"pos.use" %}<a class="btn btn-primary" href="{% url 'dashboard:pos' %}">{% icon "plus" 16 %} New order</a>{% endif %}</div>
+</div>
+
+{% if onboarding %}
+<div class="card card-pad mb-5 flex flex-wrap items-center gap-4">
+  <div class="flex-1 min-w-[220px]"><div class="font-bold">Finish setting up {{ current_restaurant.name }}</div>
+    <div class="progress mt-2"><span style="width: {{ onboarding.percent }}%"></span></div>
+    <div class="text-sm muted mt-1">{{ onboarding.completed }} of {{ onboarding.total }} steps done</div></div>
+  <a class="btn btn-primary" href="{% url 'dashboard:onboarding' %}">Continue setup {% icon "arrow-right" 16 %}</a>
+</div>
+{% endif %}
+
+<div id="overview" hx-get="{{ request.path }}" hx-select="#overview" hx-swap="outerHTML" hx-trigger="rt[detail.type=='order.created'||detail.type=='order.status'||detail.type=='payment.received'] from:body delay:800ms, every 60s">
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+  <div class="card stat"><div class="stat-label">Today's revenue</div><div class="stat-value tabular">{% money ov.revenue %}</div><div class="stat-foot">{% money ov.pending_payment %} awaiting payment</div></div>
+  <div class="card stat"><div class="stat-label">Orders today</div><div class="stat-value tabular">{{ ov.orders_today }}</div><div class="stat-foot">{{ ov.completed }} completed · {{ ov.cancelled }} cancelled</div></div>
+  <div class="card stat"><div class="stat-label">Active orders</div><div class="stat-value tabular">{{ ov.active }}</div><div class="stat-foot">{{ ov.pending }} new · {{ ov.preparing }} cooking · {{ ov.ready }} ready</div></div>
+  <div class="card stat"><div class="stat-label">Tables occupied</div><div class="stat-value tabular">{{ ov.tables_occupied }}<span class="text-base muted font-semibold">/{{ ov.tables_total }}</span></div><div class="stat-foot">{{ ov.tables_available }} free · {{ ov.reservations }} reservations today</div></div>
+</div>
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+  <a href="{% url 'dashboard:orders_live' %}" class="card stat hover:border-[var(--line-strong)]"><div class="stat-label">Pending confirmation</div><div class="stat-value text-[var(--warn)]">{{ ov.pending }}</div></a>
+  <a href="{% url 'dashboard:kitchen' %}" class="card stat hover:border-[var(--line-strong)]"><div class="stat-label">Preparing</div><div class="stat-value text-[var(--violet)]">{{ ov.preparing }}</div></a>
+  <a href="{% url 'dashboard:orders_live' %}" class="card stat hover:border-[var(--line-strong)]"><div class="stat-label">Ready to serve</div><div class="stat-value text-[var(--ok)]">{{ ov.ready }}</div></a>
+  <a href="{% url 'dashboard:service_requests' %}" class="card stat hover:border-[var(--line-strong)]"><div class="stat-label">Open service requests</div><div class="stat-value text-[var(--accent)]">{{ ov.service_requests }}</div></a>
+</div>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-4 mb-4">
+  <div class="card lg:col-span-2"><div class="card-head"><h2 class="card-title">Revenue · last 7 days</h2><a class="btn btn-sm btn-ghost" href="{% url 'dashboard:reports' %}">Reports {% icon "chevron-right" 14 %}</a></div>
+    <div class="card-pad"><canvas id="revChart" height="110" aria-label="Revenue chart"></canvas></div></div>
+  <div class="card"><div class="card-head"><h2 class="card-title">Popular items</h2></div>
+    <div class="card-pad space-y-3">{% for t in top_items %}
+      <div><div class="flex justify-between text-sm"><span class="font-semibold truncate">{{ t.name }}</span><span class="tabular muted">{{ t.qty }} sold</span></div>
+      <div class="progress mt-1"><span style="width: {{ t.qty|pct_of:top_items.0.qty }}%"></span></div></div>
+    {% empty %}<p class="muted text-sm">No sales yet this week.</p>{% endfor %}</div></div>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-4">
+  <div class="card lg:col-span-2"><div class="card-head"><h2 class="card-title">Recent orders</h2><a class="btn btn-sm btn-ghost" href="{% url 'dashboard:orders_history' %}">All orders</a></div>
+    <div class="table-wrap"><table class="table"><thead><tr><th>Order</th><th>Table / type</th><th>Status</th><th class="num">Total</th><th>Time</th></tr></thead><tbody>
+    {% for o in recent %}<tr class="cursor-pointer" onclick="location='{% url 'dashboard:order_detail' o.pk %}'"><td class="font-bold">#{{ o.number }}</td><td>{% if o.table %}Table {{ o.table.number }}{% else %}{{ o.get_order_type_display }}{% endif %}</td><td>{% badge o.status o.get_status_display %}</td><td class="num">{% money o.total %}</td><td class="muted">{{ o.created_at|time:"H:i" }}</td></tr>
+    {% empty %}<tr><td colspan="5">{% include "components/empty.html" with title="No orders yet" text="Orders from QR, POS and waiters appear here instantly." icon_name="orders" %}</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="space-y-4">
+    <div class="card"><div class="card-head"><h2 class="card-title">Kitchen</h2><span class="text-sm muted">Avg prep {{ prep.avg_minutes|default:"—" }} min</span></div>
+      <div class="card-pad">{% for t in delayed %}<a href="{% url 'dashboard:order_detail' t.order_id %}" class="flex justify-between text-sm py-1.5"><span>#{{ t.order.number }} · {{ t.station|default:"Kitchen" }}</span><span class="text-[var(--bad)] font-semibold">{{ t.created_at|timesince }}</span></a>
+        {% empty %}<p class="text-sm muted">No delayed tickets. Kitchen is on time.</p>{% endfor %}</div></div>
+    <div class="card"><div class="card-head"><h2 class="card-title">Busy hours · 7 days</h2></div><div class="card-pad"><canvas id="hourChart" height="150" aria-label="Orders per hour"></canvas></div></div>
+    <div class="card"><div class="card-head"><h2 class="card-title">Staff activity</h2></div><div class="card-pad space-y-2">
+      {% for a in staff_activity %}<div class="text-sm"><span class="font-semibold">{{ a.user.display_name|default:"System" }}</span> <span class="muted">{{ a.action }} · {{ a.created_at|timesince }} ago</span></div>{% empty %}<p class="text-sm muted">No activity yet.</p>{% endfor %}</div></div>
+  </div>
+</div>
+{{ series|json_script:"series-data" }}{{ hourly|json_script:"hourly-data" }}
+{% endblock %}
+{% block scripts %}<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var s = JSON.parse(JSON.parse(document.getElementById("series-data").textContent));
+  var h = JSON.parse(JSON.parse(document.getElementById("hourly-data").textContent));
+  var brand = getComputedStyle(document.documentElement).getPropertyValue("--brand").trim() || "#1F7A4D";
+  function draw() {
+    if (!window.Chart) return setTimeout(draw, 100);
+    Chart.defaults.font.family = "Plus Jakarta Sans"; Chart.defaults.color = "#8A8178";
+    new Chart(document.getElementById("revChart"), {type: "bar", data: {labels: s.labels, datasets: [
+      {label: "Revenue", data: s.revenue, backgroundColor: brand, borderRadius: 6, yAxisID: "y"},
+      {label: "Orders", data: s.orders, type: "line", borderColor: "#E8743B", backgroundColor: "#E8743B", tension: .35, yAxisID: "y1"}]},
+      options: {plugins: {legend: {position: "bottom"}}, scales: {y: {grid: {color: "#F0EAE0"}}, y1: {position: "right", grid: {display: false}}, x: {grid: {display: false}}}}});
+    new Chart(document.getElementById("hourChart"), {type: "bar", data: {labels: h.labels, datasets: [{data: h.orders, backgroundColor: "#E8743B", borderRadius: 3}]},
+      options: {plugins: {legend: {display: false}}, scales: {x: {grid: {display: false}, ticks: {maxTicksLimit: 8}}, y: {grid: {color: "#F0EAE0"}}}}});
+  }
+  draw();
+});
+</script>{% endblock %}

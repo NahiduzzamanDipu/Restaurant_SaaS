@@ -1,0 +1,12 @@
+{% load ui %}<div class="p-4 space-y-5">
+{% if requests %}<section><h2 class="font-bold mb-2">Guest requests</h2><div class="space-y-2">
+{% for sr in requests %}<div class="card p-3 flex items-center gap-3"><div class="flex-1"><div class="font-bold">{{ sr.table.label }} · {{ sr.get_kind_display }}</div><div class="text-xs muted">{{ sr.created_at|timesince }} ago{% if sr.note %} · {{ sr.note }}{% endif %}</div></div>
+<button class="btn btn-sm btn-primary" hx-post="{% url 'dashboard:service_request_update' sr.pk %}" hx-vals='{"status":"completed"}' hx-swap="none">Done</button></div>{% endfor %}</div></section>{% endif %}
+{% if ready_items %}<section><h2 class="font-bold mb-2">Ready to serve</h2><div class="space-y-2">
+{% for it in ready_items %}<div class="card p-3 flex items-center gap-3" style="border-color:#86C9A4"><div class="flex-1"><div class="font-bold">{% if it.order.table %}Table {{ it.order.table.number }}{% else %}#{{ it.order.number }}{% endif %}</div><div class="text-sm">{{ it.quantity }}× {{ it.display_name }}</div></div>
+<button class="btn btn-sm btn-primary" hx-post="{% url 'dashboard:order_item_action' it.order_id it.pk 'served' %}" hx-swap="none">Served</button></div>{% endfor %}</div></section>{% endif %}
+<section><h2 class="font-bold mb-2">Tables</h2>
+<div class="grid grid-cols-3 gap-2">{% for t in tables %}
+<a href="{% url 'dashboard:waiter_table' t.pk %}" class="ftable s-{{ t.status }} !static !h-20 rounded-2xl"><span>{{ t.number }}<small>{{ t.get_status_display }}</small></span></a>
+{% empty %}<p class="col-span-3 muted text-sm">No tables{% if mine %} assigned to you{% endif %}.</p>{% endfor %}</div></section>
+</div>

@@ -1,0 +1,17 @@
+{% load ui %}{% if item %}
+<form hx-post="{% url 'dashboard:order_add_items' order.pk %}" hx-swap="none" hx-on::after-request="if(event.detail.successful){window.dispatchEvent(new CustomEvent('close-picker'))}">
+  <input type="hidden" name="item_id" value="{{ item.pk }}">
+  <button type="button" class="text-sm muted mb-3 inline-flex items-center gap-1" hx-get="{% url 'dashboard:order_item_picker' order.pk %}" hx-target="#picker">{% icon "chevron-left" 14 %} Back</button>
+  <h3 class="text-lg font-extrabold">{{ item.name }}</h3><p class="muted text-sm mb-3">{% money item.effective_price %}</p>
+  {% include "dashboard/pos/partials/option_fields.html" %}
+  <div class="grid grid-cols-[120px_1fr] gap-3 mt-3"><div><label class="label">Qty</label><input class="input" type="number" name="quantity" min="1" max="50" value="1"></div>
+    <div><label class="label">Kitchen note</label><input class="input" name="notes" maxlength="255" placeholder="e.g. no onion"></div></div>
+  <button class="btn btn-primary btn-block mt-4">Add to order</button>
+</form>
+{% else %}
+<input class="input mb-3" type="search" name="q" value="{{ q }}" placeholder="Search dishes" hx-get="{% url 'dashboard:order_item_picker' order.pk %}" hx-trigger="input changed delay:250ms" hx-target="#picker" aria-label="Search dishes">
+<div class="flex gap-2 overflow-x-auto pb-2 mb-2">{% for c in categories %}<button class="chip" hx-get="{% url 'dashboard:order_item_picker' order.pk %}?cat={{ c.pk }}" hx-target="#picker">{{ c.name }}</button>{% endfor %}</div>
+<div class="grid sm:grid-cols-2 gap-2">{% for i in items %}
+  <button class="card p-3 text-left hover:border-[var(--brand)]" hx-get="{% url 'dashboard:order_item_picker' order.pk %}?item={{ i.pk }}" hx-target="#picker"><div class="font-semibold">{{ i.name }}</div><div class="text-sm muted">{{ i.category.name }} · {% money i.effective_price %}</div></button>
+{% empty %}<p class="muted text-sm">No dishes found.</p>{% endfor %}</div>
+{% endif %}

@@ -1,0 +1,67 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Tables & floor{% endblock %}
+{% block content %}
+<div x-data="floorPlan()" @tables-changed.window="refresh()">
+<div class="page-head">
+  <div><h1 class="page-title">Tables & floor plan</h1><p class="page-sub">Live occupancy for {{ current_branch.name }}. Each table has a unique, revocable QR code.</p></div>
+  <div class="flex flex-wrap gap-2">
+    <a class="chip {% if view == 'plan' %}active{% endif %}" href="?view=plan{% if floor %}&floor={{ floor.pk }}{% endif %}">Floor plan</a>
+    <a class="chip {% if view == 'list' %}active{% endif %}" href="?view=list">List</a>
+    {% if current_membership|can:"tables.manage" %}
+    <a class="btn" href="{% url 'dashboard:qr_cards' %}" target="_blank">{% icon "print" 16 %} Print all QR cards</a>
+    <a class="btn" href="{% url 'dashboard:tables_bulk' %}">Bulk create</a>
+    <a class="btn btn-primary" href="{% url 'dashboard:table_create' %}">{% icon "plus" 16 %} Table</a>{% endif %}
+  </div>
+</div>
+{% if view == "plan" %}
+<div class="flex flex-wrap items-center gap-2 mb-3">
+  {% for f in floors %}<a class="chip {% if floor.pk == f.pk %}active{% endif %}" href="?view=plan&floor={{ f.pk }}">{{ f.name }}</a>{% endfor %}
+  {% if current_membership|can:"tables.manage" %}<a class="btn btn-sm btn-ghost" href="{% url 'dashboard:floors_list' %}">Manage floors</a><a class="btn btn-sm btn-ghost" href="{% url 'dashboard:sections_list' %}">Sections</a>
+  <label class="check ml-auto text-sm"><input type="checkbox" x-model="edit"> Edit layout (drag tables)</label>
+  <button class="btn btn-sm btn-primary" x-show="edit" x-cloak @click="save()">Save layout</button>{% endif %}
+</div>
+<div class="flex flex-wrap gap-3 mb-3 text-xs">{% for v, l in statuses %}<span class="inline-flex items-center gap-1"><span class="ftable s-{{ v }} !static w-4 h-4 !rounded"></span>{{ l }}</span>{% endfor %}</div>
+<div class="overflow-auto">
+<div id="plan" class="floor" style="width:{{ floor.width|default:1000 }}px;height:{{ floor.height|default:700 }}px;max-width:none"
+     hx-get="{% url 'dashboard:tables' %}?partial=1&floor={{ floor.pk|default:'' }}" hx-trigger="rt[detail.type=='table.status'] from:body delay:300ms" x-bind:hx-disable="edit">
+  {% include "dashboard/tables/partials/plan.html" %}
+</div></div>
+{% else %}
+<div class="card table-wrap"><table class="table"><thead><tr><th>Table</th><th>Floor / section</th><th>Seats</th><th>Status</th><th>Waiter</th><th>QR</th><th class="text-right">Actions</th></tr></thead><tbody>
+{% for t in tables %}<tr>
+  <td class="font-bold">{{ t.label }}{% if not t.is_active %} <span class="badge b-draft">Inactive</span>{% endif %}</td><td>{{ t.floor|default:"—" }} / {{ t.section|default:"—" }}</td><td>{{ t.capacity }}</td><td>{% badge t.status t.get_status_display %}</td>
+  <td>{{ t.assigned_waiter.display_name|default:"—" }}</td><td>{% if t.qr_enabled %}<span class="badge b-ok">{{ t.qr_scan_count }} scans</span>{% else %}<span class="badge b-failed">Disabled</span>{% endif %}</td>
+  <td class="text-right whitespace-nowrap"><button class="btn btn-sm" @click="open({{ t.pk }})">Manage</button>
+    <a class="btn btn-sm" href="{% url 'dashboard:table_qr' t.pk %}?format=png" aria-label="Download QR">{% icon "download" 14 %}</a>
+    {% if current_membership|can:"tables.manage" %}<a class="btn btn-sm" href="{% url 'dashboard:table_edit' t.pk %}">{% icon "edit" 14 %}</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7">{% url 'dashboard:tables_bulk' as bulk %}{% include "components/empty.html" with title="No tables yet" text="Create tables to generate QR codes." action_url=bulk action_label="Create tables" icon_name="table" %}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+<div class="overlay" x-show="drawer" x-cloak @click="drawer=false"></div>
+<div class="drawer" x-show="drawer" x-cloak><div id="table-drawer"></div></div>
+</div>
+{% endblock %}
+{% block scripts %}<script>
+function floorPlan() {
+  return {
+    edit: false, drawer: false, current: null,
+    open(id) { this.current = id; this.drawer = true; htmx.ajax("GET", "{% url 'dashboard:table_detail' 0 %}".replace("/0/", "/" + id + "/"), "#table-drawer"); },
+    refresh() { if (this.current && this.drawer) this.open(this.current); if (!this.edit && document.getElementById("plan")) htmx.trigger(document.body, "rt", {type: "table.status"}); },
+    start(ev, el) {
+      if (!this.edit) { this.open(el.dataset.id); return; }
+      ev.preventDefault();
+      var sx = ev.clientX, sy = ev.clientY, ox = parseInt(el.style.left), oy = parseInt(el.style.top);
+      function move(e) { el.style.left = Math.max(0, Math.round((ox + e.clientX - sx) / 10) * 10) + "px"; el.style.top = Math.max(0, Math.round((oy + e.clientY - sy) / 10) * 10) + "px"; }
+      function up() { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); }
+      document.addEventListener("pointermove", move); document.addEventListener("pointerup", up);
+    },
+    save() {
+      var data = Array.from(document.querySelectorAll(".ftable[data-id]")).map(function (el) {
+        return {id: +el.dataset.id, x: parseInt(el.style.left), y: parseInt(el.style.top), w: el.offsetWidth, h: el.offsetHeight};
+      });
+      fetch("{% url 'dashboard:floor_layout_save' %}", {method: "POST", headers: {"X-CSRFToken": document.querySelector("meta[name=csrf-token]").content, "Content-Type": "application/json"}, body: JSON.stringify(data)})
+        .then(function (r) { return r.json(); }).then(function (d) { toast(d.ok ? "Layout saved (" + d.saved + " tables)" : "Could not save layout", d.ok ? "success" : "error"); });
+      this.edit = false;
+    }
+  };
+}
+</script>{% endblock %}

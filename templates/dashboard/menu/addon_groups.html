@@ -1,0 +1,16 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Variations & add-ons{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Add-ons & customisation</h1><p class="page-sub">Option groups (extra cheese, spice level, sugar, ice, remove ingredients) attached to dishes. Sizes are set per dish.</p></div>
+  <a class="btn btn-primary" href="{% url 'dashboard:addon_group_create' %}">{% icon "plus" 16 %} New option group</a></div>
+<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+{% for g in groups %}
+<div class="card card-pad">
+  <div class="flex justify-between items-start"><div><h2 class="font-bold">{{ g.name }}</h2><div class="text-xs muted">{{ g.get_kind_display }} · {{ g.get_selection_type_display }}{% if g.effective_min %} · required{% endif %}{% if g.effective_max %} · max {{ g.effective_max }}{% endif %}</div></div>
+    <a class="btn btn-sm" href="{% url 'dashboard:addon_group_edit' g.pk %}">Edit</a></div>
+  <ul class="mt-3 space-y-1 text-sm">{% for a in g.addons.all %}<li class="flex justify-between {% if not a.is_available %}opacity-50 line-through{% endif %}"><span>{{ a.name }}</span><span class="tabular">{% if a.price %}+{% money a.price %}{% else %}free{% endif %}</span></li>{% endfor %}</ul>
+  <div class="text-xs muted mt-3">Used by {{ g.items.count }} dish(es)</div>
+</div>
+{% empty %}<div class="card md:col-span-2 xl:col-span-3">{% url 'dashboard:addon_group_create' as new %}{% include "components/empty.html" with title="No option groups" action_url=new action_label="New option group" icon_name="layers" %}</div>{% endfor %}
+</div>
+{% endblock %}

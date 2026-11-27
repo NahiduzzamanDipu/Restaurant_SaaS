@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}{{ PLATFORM_NAME }} – QR ordering, POS & kitchen display for restaurants{% endblock %}
+{% block meta %}<meta name="description" content="Multi-branch restaurant operating system: QR table ordering, live kitchen display, POS, inventory and analytics. Built for Bangladesh – bKash, Nagad, Bengali menus.">
+<meta property="og:title" content="{{ PLATFORM_NAME }} – restaurant operating system"><meta property="og:type" content="website">{% endblock %}
+{% block body %}
+<header class="site-nav"><div class="container flex items-center gap-4 h-16">
+  <a href="/" class="flex items-center gap-2 font-extrabold text-lg"><span class="w-9 h-9 rounded-xl grid place-items-center text-white" style="background:var(--brand)">{{ PLATFORM_NAME|first }}</span>{{ PLATFORM_NAME }}</a>
+  <nav class="ml-auto flex items-center gap-2"><a class="btn btn-ghost hidden sm:inline-flex" href="#pricing">Pricing</a><a class="btn btn-ghost" href="{% url 'accounts:login' %}">Sign in</a><a class="btn btn-primary" href="{% url 'accounts:register' %}">Start free trial</a></nav>
+</div></header>
+<main>
+<section class="container section grid lg:grid-cols-2 gap-10 items-center">
+  <div>
+    <span class="badge plain" style="background:var(--accent-soft);color:#B4501F">QR ordering · Kitchen display · POS</span>
+    <h1 class="h-display mt-4">Your guests order from the table. Your kitchen sees it instantly.</h1>
+    <p class="text-lg ink-2 mt-5 max-w-xl">One order flows to the manager, cashier, kitchen and the guest's phone in real time. Guests can still change pending items; the kitchen always sees the latest ticket.</p>
+    <div class="flex flex-wrap gap-3 mt-7"><a class="btn btn-primary btn-lg" href="{% url 'accounts:register' %}">Create your restaurant</a>{% if featured %}<a class="btn btn-lg" href="{% url 'storefront:home' featured.0.slug %}">See a live restaurant site</a>{% endif %}</div>
+    <p class="text-sm muted mt-4">14-day free trial · bKash, Nagad, Rocket & cash · বাংলা menu support</p>
+  </div>
+  <div class="card p-5 shadow-lg" aria-hidden="true">
+    <div class="grid grid-cols-3 gap-3 text-sm">
+      <div class="rounded-xl p-3" style="background:var(--warn-soft)"><div class="font-bold">New</div><div class="mt-2 card p-2"><b>#1045</b> · T08<br><span class="muted">2× Chicken Burger</span></div></div>
+      <div class="rounded-xl p-3" style="background:var(--violet-soft)"><div class="font-bold">Cooking</div><div class="mt-2 card p-2"><b>#1043</b> · T03<br><span class="muted">Burger – preparing<br>Fries – ready</span></div></div>
+      <div class="rounded-xl p-3" style="background:var(--ok-soft)"><div class="font-bold">Ready</div><div class="mt-2 card p-2"><b>#1041</b> · T11<br><span class="muted">Kacchi Biryani</span></div></div>
+    </div>
+    <div class="mt-4 grid grid-cols-4 gap-2 text-center text-xs muted"><div>Manager</div><div>Cashier</div><div>Kitchen</div><div>Guest</div></div>
+  </div>
+</section>
+<section class="section" style="background:var(--surface-2)"><div class="container">
+  <h2 class="h2">Everything a busy restaurant runs on</h2>
+  <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+        <div class="card card-pad"><div class="text-[var(--brand)]">{% icon "qr" 26 %}</div><h3 class="font-bold mt-3">QR table ordering</h3><p class="text-sm muted mt-1">Secure per-table codes, no app, guest checkout, live tracking and edits.</p></div>
+    <div class="card card-pad"><div class="text-[var(--brand)]">{% icon "kitchen" 26 %}</div><h3 class="font-bold mt-3">Kitchen display</h3><p class="text-sm muted mt-1">Station routing, timers, sound alerts and modification flags.</p></div>
+    <div class="card card-pad"><div class="text-[var(--brand)]">{% icon "pos" 26 %}</div><h3 class="font-bold mt-3">POS & billing</h3><p class="text-sm muted mt-1">Split bills, partial payments, refunds, cash drawer reconciliation.</p></div>
+    <div class="card card-pad"><div class="text-[var(--brand)]">{% icon "box" 26 %}</div><h3 class="font-bold mt-3">Inventory & recipes</h3><p class="text-sm muted mt-1">Automatic stock deduction, suppliers, purchases, low-stock alerts.</p></div>
+  </div></div></section>
+<section id="pricing" class="container section">
+  <h2 class="h2">Simple plans</h2><p class="muted">Prices in BDT. Upgrade or downgrade any time.</p>
+  <div class="grid md:grid-cols-2 xl:grid-cols-4 gap-4 mt-6">{% for p in plans %}
+    <div class="card card-pad flex flex-col {% if p.is_default %}ring-2 ring-[var(--brand)]{% endif %}">
+      <div class="font-extrabold text-lg">{{ p.name }}</div><p class="text-sm muted">{{ p.description }}</p>
+      <div class="mt-3 text-3xl font-extrabold">{% if p.monthly_price %}৳{{ p.monthly_price|amount }}<span class="text-base muted font-semibold">/mo</span>{% else %}Let's talk{% endif %}</div>
+      <ul class="text-sm mt-4 space-y-1.5 flex-1"><li>{{ p.branch_limit }} branch{{ p.branch_limit|pluralize:"es" }}, {{ p.staff_limit }} staff, {{ p.table_limit }} tables</li>{% for f in p.feature_labels %}<li class="flex gap-2">{% icon "check" 16 "text-[var(--brand)]" %}{{ f }}</li>{% endfor %}</ul>
+      <a class="btn {% if p.is_default %}btn-primary{% endif %} mt-5" href="{% url 'accounts:register' %}?plan={{ p.slug }}">Start {{ p.trial_days }}-day trial</a>
+    </div>{% endfor %}</div>
+</section>
+</main>
+<footer class="border-t border-[var(--line)] py-8 text-sm muted"><div class="container flex flex-wrap justify-between gap-2"><span>© {% now "Y" %} {{ PLATFORM_NAME }}</span><span><a href="/api/docs/">API</a> · <a href="{% url 'accounts:login' %}">Sign in</a></span></div></footer>
+{% endblock %}

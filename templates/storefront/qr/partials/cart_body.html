@@ -1,0 +1,50 @@
+{% load ui %}<div id="cart-body">
+{% if preview.lines %}
+<div class="space-y-2">{% for r in preview.lines %}
+  <div class="card p-3 flex gap-3 items-start {% if r.error %}!border-[var(--bad)]{% endif %}">
+    <div class="flex-1 min-w-0">
+      {% if r.quote %}
+        <div class="font-bold leading-snug">{{ r.quote.menu_item.name }}{% if r.quote.variation %} <span class="muted font-semibold">· {{ r.quote.variation.name }}</span>{% endif %}</div>
+        {% for a, g in r.quote.addons %}<div class="text-xs muted">{{ a.name }}{% if a.price %} +{% money a.price %}{% endif %}</div>{% endfor %}
+        {% if r.quote.notes %}<div class="text-xs text-[#B4501F]">“{{ r.quote.notes }}”</div>{% endif %}
+        {% if r.quote.discount %}<div class="text-xs text-[var(--ok)] font-semibold">{{ r.quote.promotion_name }} −{% money r.quote.discount %}</div>{% endif %}
+        <button class="text-xs font-semibold text-[var(--brand)] mt-1" hx-get="{{ ctx.urls.item }}{{ r.line.item_id }}/?edit={{ r.line.key }}" hx-target="#sheet" @click="sheet=true">Edit</button>
+      {% else %}
+        <div class="font-bold text-[var(--bad)]">{{ r.item.name|default:"Unavailable item" }}</div><div class="text-sm text-[var(--bad)]">{{ r.error }}</div>
+        <button class="text-xs font-semibold text-[var(--bad)] mt-1 underline" hx-post="{{ ctx.urls.cart }}" hx-vals='{"act":"del","key":"{{ r.line.key }}","target":"body"}' hx-target="#cart-body" hx-swap="outerHTML">Remove</button>
+      {% endif %}
+    </div>
+    <div class="flex flex-col items-end gap-2">
+      <div class="font-extrabold tabular">{% if r.quote %}{% money r.quote.line_total %}{% endif %}</div>
+      <div class="stepper"><button hx-post="{{ ctx.urls.cart }}" hx-vals='{"act":"dec","key":"{{ r.line.key }}","target":"body"}' hx-target="#cart-body" hx-swap="outerHTML" aria-label="Decrease">−</button><span>{{ r.line.quantity }}</span><button hx-post="{{ ctx.urls.cart }}" hx-vals='{"act":"inc","key":"{{ r.line.key }}","target":"body"}' hx-target="#cart-body" hx-swap="outerHTML" aria-label="Increase" {% if not r.quote %}disabled{% endif %}>+</button></div>
+    </div>
+  </div>{% endfor %}</div>
+{% if preview.has_errors %}<div class="alert alert-error mt-3">Some items are no longer available. Remove them to continue.</div>{% endif %}
+<a href="{{ ctx.urls.menu }}" class="btn btn-ghost btn-block mt-2">{% icon "plus" 16 %} Add more items</a>
+
+<form class="card card-pad mt-3 space-y-3" hx-post="{{ ctx.urls.cart }}" hx-target="#cart-body" hx-swap="outerHTML" hx-trigger="change delay:400ms, submit">
+  <input type="hidden" name="act" value="meta"><input type="hidden" name="target" value="body">
+  {% if ctx.mode == "online" %}<div><span class="label">How would you like it?</span><div class="grid grid-cols-2 gap-2">
+    {% if restaurant.settings.takeaway_enabled %}<label class="opt"><span class="flex gap-2 items-center"><input type="radio" name="order_type" value="takeaway" {% if cart.order_type != "delivery" %}checked{% endif %}> Pickup</span></label>{% endif %}
+    {% if restaurant.settings.delivery_enabled %}<label class="opt"><span class="flex gap-2 items-center"><input type="radio" name="order_type" value="delivery" {% if cart.order_type == "delivery" %}checked{% endif %}> Delivery</span></label>{% endif %}</div></div>{% endif %}
+  <div><label class="label" for="order-notes">Note for the kitchen</label><textarea id="order-notes" class="textarea" name="notes" rows="2" maxlength="500" placeholder="Allergies, timing…">{{ cart.notes }}</textarea></div>
+  <div><label class="label" for="coupon">Coupon</label><div class="flex gap-2"><input id="coupon" class="input uppercase" name="coupon" value="{{ cart.coupon }}" placeholder="Code" autocomplete="off"><button class="btn" type="submit">Apply</button></div>
+    {% if preview.coupon %}<p class="text-sm text-[var(--ok)] font-semibold mt-1">{{ preview.coupon.code }} applied</p>{% elif preview.coupon_error %}<p class="text-sm text-[var(--bad)] mt-1">{{ preview.coupon_error }}</p>{% endif %}</div>
+</form>
+
+{% with t=preview.totals %}
+<div class="card card-pad mt-3" id="totals">
+  <div class="kv"><span class="muted">Subtotal</span><span class="tabular">{% money t.subtotal %}</span></div>
+  {% if t.discount_total %}<div class="kv"><span class="muted">Discount</span><span class="tabular text-[var(--ok)]">−{% money t.discount_total %}</span></div>{% endif %}
+  {% if t.service_charge_total %}<div class="kv"><span class="muted">Service charge</span><span class="tabular">{% money t.service_charge_total %}</span></div>{% endif %}
+  {% if t.vat_total %}<div class="kv"><span class="muted">VAT{% if restaurant.settings.tax_inclusive %} (included){% endif %}</span><span class="tabular">{% money t.vat_total %}</span></div>{% endif %}
+  {% if t.tax_total %}<div class="kv"><span class="muted">Tax{% if restaurant.settings.tax_inclusive %} (included){% endif %}</span><span class="tabular">{% money t.tax_total %}</span></div>{% endif %}
+  {% if t.delivery_fee %}<div class="kv"><span class="muted">Delivery fee</span><span class="tabular">{% money t.delivery_fee %}</span></div>{% endif %}
+  <div class="kv total"><span>Total</span><span class="tabular">{% money t.total %}</span></div>
+  {% if preview.prep_minutes %}<p class="text-xs muted mt-1">{% load ui %}Estimated preparation ~{{ preview.prep_minutes }} min</p>{% endif %}
+</div>
+{% endwith %}
+{% else %}
+<div class="card mt-4">{% include "components/empty.html" with title="Your cart is empty" text="Add something tasty from the menu." action_url=ctx.urls.menu action_label="Browse menu" icon_name="cart" %}</div>
+{% endif %}
+</div>

@@ -1,0 +1,19 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Payments{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Payments & refunds</h1><p class="page-sub">Every payment is tied to an order; refunds need a reason and are logged.</p></div></div>
+<form class="flex flex-wrap gap-2 mb-4"><select class="select max-w-[180px]" name="method" onchange="this.form.submit()" aria-label="Method"><option value="">All methods</option>{% for v, l in methods %}<option value="{{ v }}" {% if request.GET.method == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <select class="select max-w-[180px]" name="status" onchange="this.form.submit()" aria-label="Status"><option value="">All statuses</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="pending">Pending</option></select></form>
+<div class="grid xl:grid-cols-3 gap-4">
+<div class="card xl:col-span-2"><div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Order</th><th>Method</th><th>Txn ID</th><th>Status</th><th class="num">Amount</th><th>By</th><th></th></tr></thead><tbody>
+{% for p in page_obj %}<tr x-data="{r:false}"><td class="text-sm whitespace-nowrap">{{ p.created_at|date:"d M H:i" }}</td><td><a class="font-semibold" href="{% url 'dashboard:order_detail' p.order_id %}">#{{ p.order.number }}</a></td><td>{{ p.get_method_display }}</td><td class="text-sm">{{ p.transaction_id|default:"—" }}</td><td>{% badge p.status p.get_status_display %}</td><td class="num">{% money p.amount %}</td><td class="text-sm">{{ p.received_by.display_name|default:"—" }}</td>
+<td class="text-right">{% if p.status == "completed" %}<button class="btn btn-sm" @click="r=!r">Refund</button>
+  <form x-show="r" x-cloak method="post" action="{% url 'dashboard:refund_request' p.pk %}" class="flex gap-1 mt-1">{% csrf_token %}<input class="input h-8 w-24" name="amount" type="number" step="0.01" max="{{ p.refundable }}" value="{{ p.refundable }}" aria-label="Refund amount"><input class="input h-8 w-32" name="reason" placeholder="Reason" required aria-label="Reason"><button class="btn btn-sm btn-danger">Go</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="8">{% include "components/empty.html" with title="No payments yet" icon_name="card" %}</td></tr>{% endfor %}</tbody></table></div>{% include "components/pagination.html" %}</div>
+<div class="card"><div class="card-head"><h2 class="card-title">Refunds</h2></div><div class="card-pad space-y-3">
+{% for r in refunds %}<div class="text-sm"><div class="flex justify-between"><span><strong>#{{ r.order.number }}</strong> · {{ r.reason }}</span><span>{% money r.amount %}</span></div>
+  <div class="flex items-center gap-2 mt-1">{% badge r.status r.get_status_display %}<span class="muted text-xs">{{ r.requested_by.display_name }}</span>
+  {% if r.status == "pending" and current_membership|can:"payments.refund" %}<form method="post" action="{% url 'dashboard:refund_decide' r.pk %}" class="ml-auto flex gap-1">{% csrf_token %}<button class="btn btn-sm btn-primary" name="decision" value="approve">Approve</button><button class="btn btn-sm" name="decision" value="reject">Reject</button></form>{% endif %}</div></div>
+{% empty %}<p class="text-sm muted">No refunds.</p>{% endfor %}</div></div>
+</div>
+{% endblock %}

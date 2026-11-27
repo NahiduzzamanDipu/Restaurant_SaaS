@@ -1,0 +1,6 @@
+{% load ui %}{% if q|length < 2 %}<p class="p-4 text-sm muted">Type at least 2 characters.</p>{% else %}
+{% if results.orders %}<div class="px-4 pt-3 text-xs font-bold muted">Orders</div>{% for o in results.orders %}<a class="flex justify-between px-4 py-2 hover:bg-[var(--surface)] text-sm" href="{% url 'dashboard:order_detail' o.pk %}"><span>#{{ o.number }} · {{ o.business_date|date:"d M" }}</span>{% badge o.status o.get_status_display %}</a>{% endfor %}{% endif %}
+{% if results.customers %}<div class="px-4 pt-3 text-xs font-bold muted">Customers</div>{% for c in results.customers %}<a class="block px-4 py-2 hover:bg-[var(--surface)] text-sm" href="{% url 'dashboard:customer_detail' c.pk %}">{{ c.name|default:"Guest" }} · {{ c.phone }}</a>{% endfor %}{% endif %}
+{% if results.items %}<div class="px-4 pt-3 text-xs font-bold muted">Dishes</div>{% for i in results.items %}<a class="block px-4 py-2 hover:bg-[var(--surface)] text-sm" href="{% url 'dashboard:item_edit' i.pk %}">{{ i.name }} · {% money i.price %}</a>{% endfor %}{% endif %}
+{% if not results.orders and not results.customers and not results.items %}<p class="p-4 text-sm muted">No matches for “{{ q }}”.</p>{% endif %}
+<div class="h-2"></div>{% endif %}

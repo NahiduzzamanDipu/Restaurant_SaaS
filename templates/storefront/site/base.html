@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}{% block page_title %}{{ restaurant.name }}{% endblock %}{% endblock %}
+{% block meta %}
+<meta name="description" content="{{ restaurant.tagline|default:restaurant.description|truncatechars:155 }}">
+<meta property="og:title" content="{{ restaurant.name }}"><meta property="og:description" content="{{ restaurant.tagline }}"><meta property="og:type" content="restaurant.restaurant">
+{% if restaurant.cover_image %}<meta property="og:image" content="{{ PUBLIC_BASE_URL }}{{ restaurant.cover_image.url }}">{% endif %}
+<link rel="canonical" href="{{ PUBLIC_BASE_URL }}{{ request.path }}">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Restaurant","name":"{{ restaurant.name|escapejs }}","url":"{{ PUBLIC_BASE_URL }}{% url 'storefront:home' restaurant.slug %}","telephone":"{{ restaurant.phone|escapejs }}","servesCuisine":"{{ restaurant.get_restaurant_type_display|escapejs }}","address":{"@type":"PostalAddress","streetAddress":"{{ restaurant.address|escapejs }}","addressLocality":"{{ restaurant.city|escapejs }}","addressCountry":"{{ restaurant.country|escapejs }}"},"hasMenu":"{{ PUBLIC_BASE_URL }}{% url 'storefront:menu' restaurant.slug %}"{% if rating.n %},"aggregateRating":{"@type":"AggregateRating","ratingValue":"{{ rating.avg|floatformat:1 }}","reviewCount":"{{ rating.n }}"}{% endif %}{% if restaurant.logo %},"logo":"{{ PUBLIC_BASE_URL }}{{ restaurant.logo.url }}"{% endif %}}</script>
+{% block extra_meta %}{% endblock %}
+{% endblock %}
+{% block brand_style %}<style>:root{--brand: {{ restaurant.brand_color }}; --accent: {{ restaurant.accent_color }};}</style>{% endblock %}
+{% block body %}
+<header class="site-nav" x-data="{open:false}"><div class="container flex items-center gap-3 h-16">
+  <a href="{% url 'storefront:home' restaurant.slug %}" class="flex items-center gap-2 font-extrabold">{% if restaurant.logo %}<img src="{{ restaurant.logo.url }}" alt="{{ restaurant.name }} logo" class="w-9 h-9 rounded-lg object-cover">{% else %}<span class="w-9 h-9 rounded-lg grid place-items-center text-white" style="background:var(--brand)">{{ restaurant.name|initials }}</span>{% endif %}<span class="display text-lg">{{ restaurant.name }}</span></a>
+  <nav class="ml-auto hidden md:flex items-center gap-1 text-sm font-semibold">
+    <a class="btn btn-ghost btn-sm {% if page == 'menu' %}text-[var(--brand)]{% endif %}" href="{% url 'storefront:menu' restaurant.slug %}">Menu</a>
+    <a class="btn btn-ghost btn-sm {% if page == 'about' %}text-[var(--brand)]{% endif %}" href="{% url 'storefront:about' restaurant.slug %}">About & locations</a>
+    <a class="btn btn-ghost btn-sm {% if page == 'reviews' %}text-[var(--brand)]{% endif %}" href="{% url 'storefront:reviews' restaurant.slug %}">Reviews</a>
+    <a class="btn btn-ghost btn-sm {% if page == 'reserve' %}text-[var(--brand)]{% endif %}" href="{% url 'storefront:reserve' restaurant.slug %}">Reserve</a>
+    <a class="btn btn-ghost btn-sm" href="{% url 'storefront:account' restaurant.slug %}">{% icon "staff" 16 %}</a>
+    {% if restaurant.settings.takeaway_enabled or restaurant.settings.delivery_enabled %}<a class="btn btn-primary btn-sm" href="{% url 'storefront:online_menu' restaurant.slug %}">Order online</a>{% endif %}
+  </nav>
+  <button class="btn btn-ghost btn-icon md:hidden ml-auto" @click="open=!open" aria-label="Menu">{% icon "menu" 20 %}</button>
+</div>
+<div x-show="open" x-cloak class="md:hidden border-t border-[var(--line)] bg-[var(--card)] p-3 grid gap-1">
+  <a class="btn btn-ghost justify-start" href="{% url 'storefront:menu' restaurant.slug %}">Menu</a><a class="btn btn-ghost justify-start" href="{% url 'storefront:about' restaurant.slug %}">About & locations</a>
+  <a class="btn btn-ghost justify-start" href="{% url 'storefront:reviews' restaurant.slug %}">Reviews</a><a class="btn btn-ghost justify-start" href="{% url 'storefront:reserve' restaurant.slug %}">Reserve a table</a>
+  <a class="btn btn-ghost justify-start" href="{% url 'storefront:account' restaurant.slug %}">My account</a>
+  {% if restaurant.settings.takeaway_enabled or restaurant.settings.delivery_enabled %}<a class="btn btn-primary" href="{% url 'storefront:online_menu' restaurant.slug %}">Order online</a>{% endif %}
+</div></header>
+<main>{% block content %}{% endblock %}</main>
+<footer class="mt-16 border-t border-[var(--line)]" style="background:var(--surface-2)"><div class="container py-10 grid md:grid-cols-3 gap-8 text-sm">
+  <div><div class="display text-xl">{{ restaurant.name }}</div><p class="muted mt-2">{{ restaurant.tagline }}</p>
+    <div class="flex gap-3 mt-3">{% for k, v in restaurant.social_links.items %}<a class="font-semibold capitalize text-[var(--brand)]" href="{{ v }}" rel="noopener" target="_blank">{{ k }}</a>{% endfor %}</div></div>
+  <div><div class="font-bold mb-2">Locations</div>{% for b in branches %}<div class="mb-2"><div class="font-semibold">{{ b.name }}</div><div class="muted">{{ b.address }}{% if b.phone %} · {{ b.phone }}{% endif %}</div></div>{% endfor %}</div>
+  <div><div class="font-bold mb-2">Contact</div>{% if restaurant.phone %}<div>{{ restaurant.phone }}</div>{% endif %}{% if restaurant.email %}<div>{{ restaurant.email }}</div>{% endif %}<p class="muted mt-4">Powered by <a href="/" class="font-semibold">{{ PLATFORM_NAME }}</a></p></div>
+</div></footer>
+{% endblock %}

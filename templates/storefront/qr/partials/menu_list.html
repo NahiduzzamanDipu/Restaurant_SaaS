@@ -1,0 +1,29 @@
+{% load ui %}
+{% if featured and not q %}<section class="mt-4" aria-label="Recommended">
+  <h2 class="px-4 font-extrabold text-lg">Recommended for you</h2>
+  <div class="flex gap-3 overflow-x-auto px-4 py-3" style="scrollbar-width:none">{% for i, why in featured %}
+    <button class="flex-none w-40 text-left" hx-get="{{ ctx.urls.item }}{{ i.pk }}/" hx-target="#sheet" @click="sheet=true">
+      {% if i.image %}<img src="{{ i.image.url }}" alt="{{ i.name }}" loading="lazy" class="w-40 h-28 rounded-2xl object-cover">{% else %}<div class="food-ph w-40 h-28 rounded-2xl text-4xl">{{ i.name|first }}</div>{% endif %}
+      <div class="font-bold mt-2 text-sm leading-tight">{{ i.name }}</div><div class="text-sm font-extrabold mt-0.5">{% money i.effective_price %}</div></button>{% endfor %}</div>
+</section>{% endif %}
+{% for c, rows in cats %}
+<section id="c-{{ c.pk }}" class="px-4 mt-4 scroll-mt-36" aria-labelledby="h-{{ c.pk }}">
+  <h2 id="h-{{ c.pk }}" class="font-extrabold text-lg">{{ c.name }}{% if c.name_bn %} <span class="bn text-sm muted font-semibold">· {{ c.name_bn }}</span>{% endif %}</h2>
+  <div class="mt-2 space-y-2.5">{% for i, why in rows %}
+    <button class="food-card {% if why %}unavailable{% endif %}" hx-get="{{ ctx.urls.item }}{{ i.pk }}/" hx-target="#sheet" @click="sheet=true" aria-label="{{ i.name }}{% if why %}, unavailable{% endif %}">
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-1.5 flex-wrap">{% if i.is_popular %}<span class="badge plain h-5 text-[10px]" style="background:var(--accent-soft);color:#B4501F">Popular</span>{% endif %}{% if "spicy" in i.dietary_tags %}<span class="text-[#C2410C]" title="Spicy">{% icon "flame" 14 %}</span>{% endif %}{% if "veg" in i.dietary_tags or "vegan" in i.dietary_tags %}<span class="text-[var(--ok)]" title="Vegetarian">{% icon "leaf" 14 %}</span>{% endif %}</div>
+        <div class="font-bold leading-snug">{{ i.name }}</div>
+        {% if i.name_bn %}<div class="bn text-sm muted">{{ i.name_bn }}</div>{% endif %}
+        <p class="text-sm muted truncate-2 mt-0.5">{{ i.description }}</p>
+        <div class="mt-1.5 flex items-center gap-2"><span class="font-extrabold">{% if i.variations.all %}<span class="text-xs muted font-semibold">from </span>{% endif %}{% money i.effective_price %}</span>{% if i.has_discount %}<s class="text-xs muted">{% money i.price %}</s>{% endif %}</div>
+        {% if why %}<div class="text-xs text-[var(--bad)] font-semibold mt-1">{{ why }}</div>{% endif %}
+      </div>
+      <div class="relative flex-none">
+        {% if i.image %}<img class="thumb" src="{{ i.image.url }}" alt="" loading="lazy">{% else %}<div class="thumb food-ph">{{ i.name|first }}</div>{% endif %}
+        {% if not why %}<span class="absolute -bottom-2 left-1/2 -translate-x-1/2 btn btn-sm !h-8 !px-4 shadow" style="background:#fff;color:var(--brand);border-color:var(--line)">ADD</span>{% endif %}
+      </div>
+    </button>{% endfor %}</div>
+</section>
+{% empty %}<div class="px-4">{% include "components/empty.html" with title="No dishes found" text="Try another search." icon_name="search" %}</div>{% endfor %}
+<div class="h-6"></div>

@@ -1,0 +1,35 @@
+{% extends "storefront/site/base.html" %}{% load ui %}
+{% block page_title %}{{ restaurant.name }} – {{ restaurant.tagline|default:"Menu, reservations & online ordering" }}{% endblock %}
+{% block content %}
+<section class="container mt-6">
+  <div class="hero">
+    {% if restaurant.cover_image %}<img class="hero-img" src="{{ restaurant.cover_image.url }}" alt="{{ restaurant.name }}">{% else %}<div class="absolute inset-0" style="background:radial-gradient(circle at 80% 20%, var(--accent), transparent 45%), linear-gradient(135deg, var(--brand), #1E1B18 75%)"></div>{% endif %}
+    <div class="relative px-6 py-16 sm:px-12 sm:py-24 max-w-2xl">
+      {% if rating.n %}<div class="text-sm font-semibold opacity-90"><span class="stars">★</span> {{ rating.avg|floatformat:1 }} · {{ rating.n }} review{{ rating.n|pluralize }}</div>{% endif %}
+      <h1 class="h-display mt-2">{{ restaurant.name }}</h1>
+      <p class="text-lg mt-4 opacity-90">{{ restaurant.tagline|default:restaurant.description|truncatechars:160 }}</p>
+      <div class="flex flex-wrap gap-3 mt-7">
+        <a class="btn btn-lg" style="background:#fff;color:#1E1B18;border:0" href="{% url 'storefront:menu' restaurant.slug %}">View menu</a>
+        {% if restaurant.settings.takeaway_enabled or restaurant.settings.delivery_enabled %}<a class="btn btn-lg btn-accent" href="{% url 'storefront:online_menu' restaurant.slug %}">Order online</a>{% endif %}
+        <a class="btn btn-lg" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)" href="{% url 'storefront:reserve' restaurant.slug %}">Book a table</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% if promos %}<section class="container mt-6 grid md:grid-cols-2 gap-4">{% for p in promos %}
+  <div class="card card-pad flex items-center gap-4" style="background:var(--accent-soft);border-color:transparent">{% if p.banner_image %}<img src="{{ p.banner_image.url }}" alt="" class="w-20 h-20 rounded-xl object-cover">{% endif %}<div><div class="font-extrabold text-lg">{{ p.name }}</div><div class="ink-2">{{ p.description }}</div></div></div>{% endfor %}</section>{% endif %}
+{% if featured %}<section class="container section">
+  <div class="flex items-end justify-between mb-5"><div><h2 class="h2">Guest favourites</h2><p class="muted">Most loved dishes this week</p></div><a class="btn" href="{% url 'storefront:menu' restaurant.slug %}">Full menu {% icon "arrow-right" 16 %}</a></div>
+  <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">{% for i in featured %}
+    <article class="card overflow-hidden">{% if i.image %}<img src="{{ i.image.url }}" alt="{{ i.name }}" loading="lazy" class="w-full aspect-[4/3] object-cover">{% else %}<div class="food-ph w-full aspect-[4/3] text-5xl">{{ i.name|first }}</div>{% endif %}
+      <div class="card-pad"><div class="font-bold">{{ i.name }}</div>{% if i.name_bn %}<div class="bn text-sm muted">{{ i.name_bn }}</div>{% endif %}<p class="text-sm muted mt-1 truncate-2">{{ i.description }}</p><div class="font-extrabold mt-2">{% money i.effective_price %}</div></div></article>{% endfor %}</div>
+</section>{% endif %}
+<section class="container section grid lg:grid-cols-2 gap-8 items-start">
+  <div><h2 class="h2">About us</h2><p class="ink-2 leading-relaxed whitespace-pre-line">{{ restaurant.description|default:"Fresh food, friendly service." }}</p>
+    {% if restaurant.gallery %}<div class="grid grid-cols-3 gap-2 mt-5">{% for g in restaurant.gallery|slice:":6" %}<img src="{{ g }}" alt="" loading="lazy" class="rounded-xl aspect-square object-cover">{% endfor %}</div>{% endif %}</div>
+  <div class="card card-pad"><h3 class="font-bold mb-3">Opening hours & locations</h3>
+    {% for b in branches %}<div class="mb-4"><div class="font-semibold">{{ b.name }}</div><div class="text-sm muted">{{ b.address }}</div>
+      <div class="grid grid-cols-2 gap-x-4 text-sm mt-2">{% for h in b.hours.all %}<span class="muted">{{ h.get_weekday_display }}</span><span>{% if h.is_closed %}Closed{% else %}{{ h.opens_at|time:"g:i A" }} – {{ h.closes_at|time:"g:i A" }}{% endif %}</span>{% endfor %}</div></div>{% endfor %}</div>
+</section>
+{% if reviews %}<section class="container section"><h2 class="h2">What guests say</h2><div class="grid md:grid-cols-3 gap-4 mt-5">{% for r in reviews %}<blockquote class="card card-pad"><div class="stars">{% for i in "12345" %}{% if forloop.counter <= r.rating %}★{% else %}☆{% endif %}{% endfor %}</div><p class="mt-2">{{ r.comment|truncatechars:220 }}</p><footer class="text-sm muted mt-2">— {{ r.display_name }}</footer></blockquote>{% endfor %}</div></section>{% endif %}
+{% endblock %}

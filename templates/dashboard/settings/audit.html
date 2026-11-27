@@ -1,0 +1,8 @@
+{% extends "dashboard/base.html" %}
+{% block page_title %}Audit log{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Audit log</h1><p class="page-sub">Who changed what, and when.</p></div><form><input class="input" name="q" value="{{ request.GET.q }}" placeholder="Filter by action" aria-label="Filter"></form></div>
+<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>User</th><th>Action</th><th>Object</th><th>Changes</th><th>IP</th></tr></thead><tbody>
+{% for a in page_obj %}<tr><td class="text-sm whitespace-nowrap">{{ a.created_at|date:"d M H:i:s" }}</td><td class="text-sm">{{ a.user.display_name|default:"System" }}</td><td class="font-semibold text-sm">{{ a.action }}</td><td class="text-sm">{{ a.object_repr|truncatechars:40 }}</td><td class="text-xs muted">{% for k, v in a.changes.items %}{{ k }}{% if v %}={{ v|truncatechars:20 }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</td><td class="text-xs muted">{{ a.ip_address }}</td></tr>
+{% empty %}<tr><td colspan="6">{% include "components/empty.html" with title="No activity recorded yet" icon_name="shield" %}</td></tr>{% endfor %}</tbody></table></div>{% include "components/pagination.html" %}</div>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}{% if object %}{{ object.name }}{% else %}New menu item{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><a href="{% url 'dashboard:items' %}" class="text-sm muted">← Menu items</a><h1 class="page-title">{% if object %}{{ object.name }}{% else %}New menu item{% endif %}</h1></div></div>
+<form method="post" enctype="multipart/form-data" novalidate class="grid xl:grid-cols-3 gap-4">{% csrf_token %}
+  <div class="xl:col-span-2 space-y-4">
+    <div class="card card-pad">
+      {% if form.non_field_errors %}<div class="alert alert-error mb-3">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      <h2 class="card-title mb-3">Basics</h2>
+      <div class="form-grid">
+        {% include "components/field.html" with field=form.name %}{% include "components/field.html" with field=form.name_bn %}
+        {% include "components/field.html" with field=form.category %}{% include "components/field.html" with field=form.sku %}
+        {% include "components/field.html" with field=form.price %}{% include "components/field.html" with field=form.discounted_price %}
+        {% include "components/field.html" with field=form.cost_price %}{% include "components/field.html" with field=form.prep_time_minutes %}
+      </div>
+      {% include "components/field.html" with field=form.description %}
+      {% include "components/field.html" with field=form.ingredients_text %}
+      <div class="form-grid">{% include "components/field.html" with field=form.image %}{% include "components/field.html" with field=form.calories %}</div>
+    </div>
+    <div class="card card-pad">
+      <h2 class="card-title mb-1">Sizes / variations</h2><p class="text-sm muted mb-3">Each variation has its own full price. Leave empty if the item has one size.</p>
+      {{ vformset.management_form }}{% if vformset.non_form_errors %}<div class="alert alert-error mb-2">{{ vformset.non_form_errors }}</div>{% endif %}
+      <div class="table-wrap"><table class="table"><thead><tr><th>Name</th><th>Bengali</th><th>Price</th><th>Default</th><th>Available</th><th>Order</th><th>Delete</th></tr></thead><tbody>
+      {% for f in vformset %}<tr>{{ f.id }}<td class="form-field !mb-0">{{ f.name }}{{ f.name.errors }}</td><td class="form-field !mb-0">{{ f.name_bn }}</td><td class="form-field !mb-0">{{ f.price }}{{ f.price.errors }}</td><td>{{ f.is_default }}</td><td>{{ f.is_available }}</td><td class="form-field !mb-0 w-20">{{ f.sort_order }}</td><td>{% if f.instance.pk %}{{ f.DELETE }}{% endif %}</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+    <div class="card card-pad">
+      <h2 class="card-title mb-1">Recipe (inventory deduction)</h2><p class="text-sm muted mb-3">Ingredient quantities used for one portion. Selling deducts stock automatically.</p>
+      {{ rformset.management_form }}
+      <div class="table-wrap"><table class="table"><thead><tr><th>Ingredient</th><th>Only for size</th><th>Quantity</th><th>Delete</th></tr></thead><tbody>
+      {% for f in rformset %}<tr>{{ f.id }}<td class="form-field !mb-0">{{ f.ingredient }}{{ f.ingredient.errors }}</td><td class="form-field !mb-0">{{ f.variation }}</td><td class="form-field !mb-0">{{ f.quantity }}{{ f.quantity.errors }}</td><td>{% if f.instance.pk %}{{ f.DELETE }}{% endif %}</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+    <div class="card card-pad"><h2 class="card-title mb-3">Options & dietary</h2>
+      {% include "components/field.html" with field=form.addon_groups %}
+      {% include "components/field.html" with field=form.dietary_tags %}
+      {% include "components/field.html" with field=form.allergens %}
+      {% include "components/field.html" with field=form.allow_special_instructions %}
+    </div>
+  </div>
+  <div class="space-y-4">
+    <div class="card card-pad"><h2 class="card-title mb-3">Availability</h2>
+      {% include "components/field.html" with field=form.availability %}
+      {% include "components/field.html" with field=form.track_stock %}{% include "components/field.html" with field=form.stock_qty %}
+      {% include "components/field.html" with field=form.available_days %}
+      <div class="grid grid-cols-2 gap-2">{% include "components/field.html" with field=form.available_from %}{% include "components/field.html" with field=form.available_until %}</div>
+      {% include "components/field.html" with field=form.branches %}
+    </div>
+    <div class="card card-pad"><h2 class="card-title mb-3">Display & kitchen</h2>
+      {% include "components/field.html" with field=form.is_featured %}{% include "components/field.html" with field=form.is_recommended %}{% include "components/field.html" with field=form.is_popular %}
+      {% include "components/field.html" with field=form.station %}{% include "components/field.html" with field=form.sort_order %}
+    </div>
+    <div class="card card-pad sticky top-20 flex flex-col gap-2"><button class="btn btn-primary btn-lg">Save item</button><button class="btn" name="_continue" value="1">Save & keep editing</button><a class="btn btn-ghost" href="{% url 'dashboard:items' %}">Cancel</a></div>
+  </div>
+</form>
+{% endblock %}

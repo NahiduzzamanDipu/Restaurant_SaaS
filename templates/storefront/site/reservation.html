@@ -1,0 +1,16 @@
+{% extends "storefront/site/base.html" %}{% load ui %}
+{% block page_title %}Reservation {{ res.code }}{% endblock %}
+{% block content %}
+<section class="container mt-8 max-w-xl">
+  <div class="card card-pad text-center">
+    <div class="empty-icon" style="background:var(--brand-soft);color:var(--brand)">{% icon "calendar" 22 %}</div>
+    <h1 class="text-2xl font-extrabold">{% if res.status == "confirmed" %}You're booked!{% elif res.status == "pending" %}Request received{% else %}Reservation {{ res.get_status_display|lower }}{% endif %}</h1>
+    <p class="muted mt-1">Code <strong>{{ res.code }}</strong> · save this page to manage your booking.</p>
+    <div class="text-left mt-5 space-y-1"><div class="kv"><span class="muted">Where</span><span>{{ res.branch.name }}</span></div><div class="kv"><span class="muted">When</span><span>{{ res.date|date:"D, d M Y" }} · {{ res.time|time:"g:i A" }}</span></div>
+      <div class="kv"><span class="muted">Guests</span><span>{{ res.party_size }}</span></div><div class="kv"><span class="muted">Status</span><span>{% badge res.status res.get_status_display %}</span></div>
+      {% if res.table %}<div class="kv"><span class="muted">Table</span><span>{{ res.table.label }}</span></div>{% endif %}
+      {% if res.deposit_amount and not res.deposit_paid %}<div class="alert alert-info mt-2">Deposit of {% money res.deposit_amount %} – the restaurant will contact you with payment details.</div>{% endif %}</div>
+    {% if res.status == "pending" or res.status == "confirmed" %}<form method="post" class="mt-5" onsubmit="return confirm('Cancel this reservation?')">{% csrf_token %}<button class="btn btn-danger" name="cancel" value="1">Cancel reservation</button></form>{% endif %}
+  </div>
+</section>
+{% endblock %}

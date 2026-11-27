@@ -1,0 +1,25 @@
+{% extends "dashboard/base.html" %}
+{% block title %}My account{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">My account</h1><p class="page-sub">{{ request.user.email }}</p></div></div>
+<div class="grid lg:grid-cols-2 gap-4">
+  <div class="card card-pad">
+    <h2 class="card-title mb-4">Change password</h2>
+    <form method="post">{% csrf_token %}{% include "components/form_fields.html" with grid="" %}<button class="btn btn-primary">Update password</button></form>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2 class="card-title">Workspaces</h2></div>
+    <div class="card-pad space-y-2">
+      {% for m in memberships %}
+      <form method="post" action="{% url 'accounts:switch_restaurant' %}" class="flex items-center justify-between gap-2">{% csrf_token %}
+        <input type="hidden" name="restaurant_id" value="{{ m.restaurant_id }}">
+        <span><strong>{{ m.restaurant.name }}</strong> <span class="muted text-sm">· {{ m.get_role_display }}</span></span>
+        {% if m.restaurant_id == current_restaurant.pk %}<span class="badge b-active">Current</span>{% else %}<button class="btn btn-sm">Switch</button>{% endif %}
+      </form>
+      {% endfor %}
+    </div>
+    <div class="card-head border-t"><h2 class="card-title">Recent sign-ins</h2></div>
+    <table class="table"><tbody>{% for h in history %}<tr><td>{{ h.created_at|date:"d M Y H:i" }}</td><td class="muted">{{ h.ip_address }}</td><td>{% if h.success %}<span class="badge b-ok">OK</span>{% else %}<span class="badge b-failed">Failed</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+  </div>
+</div>
+{% endblock %}

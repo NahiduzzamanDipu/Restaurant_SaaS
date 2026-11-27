@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Kitchen #{{ order.number }}</title>
+<style>
+  @page { size: 80mm auto; margin: 3mm; }
+  body { font-family: "Courier New", monospace; width: 74mm; margin: 0 auto; color: #000; background: #fff; }
+  .t { page-break-after: always; padding: 6px 0; } .big { font-size: 22px; font-weight: 700; } .st { font-size: 16px; font-weight: 700; border: 2px solid #000; padding: 2px 6px; display: inline-block; }
+  .it { font-size: 16px; font-weight: 700; margin-top: 6px; } .mod { font-size: 13px; padding-left: 14px; } .note { font-size: 14px; padding-left: 14px; font-weight: 700; }
+  hr { border: 0; border-top: 1px dashed #000; } .bar { text-align: center; margin: 12px; } @media print { .bar { display: none; } }
+</style></head><body onload="print()">
+<div class="bar"><button onclick="print()">Print</button></div>
+{% for t in tickets %}<div class="t">
+  <div class="st">{{ t.station.name|default:"KITCHEN"|upper }}</div>{% if t.version > 1 %} <strong>MODIFIED v{{ t.version }}</strong>{% endif %}
+  <div class="big">#{{ order.number }} {% if order.table %}· T{{ order.table.number }}{% else %}· {{ order.get_order_type_display|upper }}{% endif %}</div>
+  <div>{{ order.created_at|date:"d/m H:i" }} · printed {% now "H:i" %}{% if order.priority != "normal" %} · {{ order.get_priority_display|upper }}{% endif %}</div>
+  {% if order.notes %}<div class="note">ORDER NOTE: {{ order.notes }}</div>{% endif %}<hr>
+  {% for it in t.items.all %}{% if it.is_live %}<div class="it">{{ it.quantity }} x {{ it.display_name }}</div>
+    {% for a in it.addons.all %}<div class="mod">- {{ a.name }}</div>{% endfor %}
+    {% if it.notes %}<div class="note">* {{ it.notes }}</div>{% endif %}
+    {% if it.allergens %}<div class="mod">ALLERGENS: {{ it.allergens|join:", "|upper }}</div>{% endif %}
+  {% endif %}{% endfor %}
+  <hr></div>{% endfor %}
+</body></html>

@@ -1,0 +1,79 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Reports{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>{% endblock %}
+{% block content %}
+<div class="page-head no-print"><div><h1 class="page-title">Reports & analytics</h1><p class="page-sub">{{ start|date:"d M Y" }} – {{ end|date:"d M Y" }} · {% if branch_mode == "all" %}all branches{% else %}{{ current_branch.name }}{% endif %} · compared with {{ prev_range.0|date:"d M" }}–{{ prev_range.1|date:"d M" }}</p></div>
+  <div class="flex flex-wrap gap-2"><button class="btn" onclick="print()">{% icon "print" 16 %} Print</button>
+    <div class="relative" x-data="{o:false}" @click.outside="o=false"><button class="btn" @click="o=!o">{% icon "download" 16 %} Export</button>
+      <div x-show="o" x-cloak class="absolute right-0 mt-2 w-56 card shadow-lg z-30 p-2 text-sm">
+        
+        <a class="block px-2 py-1.5 rounded hover:bg-[var(--surface-2)]" href="{% url 'dashboard:reports_export' 'orders' %}?{{ request.GET.urlencode }}">Orders (CSV)</a>
+        <a class="block px-2 py-1.5 rounded hover:bg-[var(--surface-2)]" href="{% url 'dashboard:reports_export' 'items' %}?{{ request.GET.urlencode }}">Item sales (CSV)</a>
+        <a class="block px-2 py-1.5 rounded hover:bg-[var(--surface-2)]" href="{% url 'dashboard:reports_export' 'payments' %}?{{ request.GET.urlencode }}">Payments (CSV)</a>
+        <a class="block px-2 py-1.5 rounded hover:bg-[var(--surface-2)]" href="{% url 'dashboard:reports_export' 'daily' %}?{{ request.GET.urlencode }}">Daily totals (CSV)</a>
+        {% if advanced %}<div class="border-t my-1"></div>
+        <a class="block px-2 py-1.5 rounded hover:bg-[var(--surface-2)]" href="{% url 'dashboard:reports_export' 'orders' %}?{{ request.GET.urlencode }}&format=xlsx">Orders (Excel)</a>
+        <a class="block px-2 py-1.5 rounded hover:bg-[var(--surface-2)]" href="{% url 'dashboard:reports_export' 'items' %}?{{ request.GET.urlencode }}&format=xlsx">Item sales (Excel)</a>{% endif %}
+      </div></div></div></div>
+<form class="card card-pad mb-4 flex flex-wrap gap-2 items-end no-print" method="get">
+  
+  <div class="flex flex-wrap gap-2"><a class="chip" href="?range=today">Today</a><a class="chip" href="?range=yesterday">Yesterday</a><a class="chip" href="?">7 days</a><a class="chip" href="?range=30d">30 days</a><a class="chip" href="?range=month">This month</a><a class="chip" href="?range=year">This year</a></div>
+  <div><label class="label">From</label><input class="input" type="date" name="start" value="{{ start|date:'Y-m-d' }}"></div>
+  <div><label class="label">To</label><input class="input" type="date" name="end" value="{{ end|date:'Y-m-d' }}"></div>
+  <div><label class="label">Branch</label><select class="select" name="branch"><option value="current">{{ current_branch.name }}</option><option value="all" {% if branch_mode == "all" %}selected{% endif %}>All branches</option></select></div>
+  <button class="btn btn-primary">Apply</button>
+</form>
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+  <div class="card stat"><div class="stat-label">Revenue</div><div class="stat-value">{% money cur.revenue %}</div><div class="stat-foot">{% if change.revenue != None %}<span class="{% if change.revenue >= 0 %}delta-up{% else %}delta-down{% endif %}">{{ change.revenue }}%</span> vs previous{% endif %}</div></div>
+  <div class="card stat"><div class="stat-label">Orders</div><div class="stat-value">{{ cur.orders }}</div><div class="stat-foot">{% if change.orders != None %}<span class="{% if change.orders >= 0 %}delta-up{% else %}delta-down{% endif %}">{{ change.orders }}%</span> vs previous{% endif %}</div></div>
+  <div class="card stat"><div class="stat-label">Average order</div><div class="stat-value">{% money cur.avg_order %}</div><div class="stat-foot">{% if change.avg_order != None %}{{ change.avg_order }}% vs previous{% endif %}</div></div>
+  <div class="card stat"><div class="stat-label">Est. gross profit</div><div class="stat-value">{% money cur.gross_profit %}</div><div class="stat-foot">Cost of goods {% money cur.cogs %}</div></div>
+</div>
+<div class="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-5">
+  <div class="card stat"><div class="stat-label">Collected</div><div class="stat-value text-lg">{% money cur.collected %}</div></div>
+  <div class="card stat"><div class="stat-label">Outstanding</div><div class="stat-value text-lg">{% money cur.outstanding %}</div></div>
+  <div class="card stat"><div class="stat-label">Discounts</div><div class="stat-value text-lg">{% money cur.discount %}</div></div>
+  <div class="card stat"><div class="stat-label">VAT + tax</div><div class="stat-value text-lg">{% money cur.tax %}</div></div>
+  <div class="card stat"><div class="stat-label">Cancellation rate</div><div class="stat-value text-lg">{{ cur.cancellation_rate }}%</div></div>
+  <div class="card stat"><div class="stat-label">Refund rate</div><div class="stat-value text-lg">{{ cur.refund_rate }}%</div></div>
+</div>
+<div class="grid lg:grid-cols-3 gap-4 mb-4">
+  <div class="card lg:col-span-2"><div class="card-head"><h2 class="card-title">Daily sales</h2></div><div class="card-pad"><canvas id="daily" height="110"></canvas></div></div>
+  <div class="card"><div class="card-head"><h2 class="card-title">Peak hours</h2></div><div class="card-pad"><canvas id="hours" height="200"></canvas></div></div>
+</div>
+<div class="grid lg:grid-cols-3 gap-4 mb-4">
+  <div class="card"><div class="card-head"><h2 class="card-title">Top items</h2></div><div class="table-wrap"><table class="table"><tbody>{% for t in top %}<tr><td>{{ t.name }}</td><td class="num">{{ t.qty }}</td><td class="num">{% money t.revenue %}</td></tr>{% empty %}<tr><td class="muted">No sales.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h2 class="card-title">Categories</h2></div><div class="table-wrap"><table class="table"><tbody>{% for c in categories %}<tr><td>{{ c.menu_item__category__name|default:"(deleted)" }}</td><td class="num">{{ c.qty }}</td><td class="num">{% money c.revenue %}</td></tr>{% empty %}<tr><td class="muted">No sales.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h2 class="card-title">Payment methods</h2></div><div class="card-pad"><canvas id="methods" height="200"></canvas></div>
+    <div class="px-5 pb-4 text-sm">{% for s in sources %}<div class="kv"><span>{{ s.source|upper }}</span><span>{{ s.n }} · {% money s.revenue %}</span></div>{% endfor %}{% for t in types %}<div class="kv"><span>{{ t.order_type }}</span><span>{{ t.n }}</span></div>{% endfor %}</div></div>
+</div>
+<div class="grid lg:grid-cols-3 gap-4 mb-4">
+  <div class="card"><div class="card-head"><h2 class="card-title">Kitchen performance</h2><span class="text-sm muted">avg {{ prep.avg_minutes|default:"—" }} min</span></div><div class="table-wrap"><table class="table"><tbody>{% for s in prep.stations %}<tr><td>{{ s.station__name|default:"Kitchen" }}</td><td class="num">{{ s.n }} items</td><td class="num">{{ s.minutes|default:"—" }} min</td></tr>{% empty %}<tr><td class="muted">No timed items.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h2 class="card-title">Staff performance</h2></div><div class="table-wrap"><table class="table"><thead><tr><th>Staff</th><th class="num">Orders</th><th class="num">Collected</th></tr></thead><tbody>{% for s in staff %}<tr><td>{{ s.name }}</td><td class="num">{{ s.orders }}</td><td class="num">{% money s.collected %}</td></tr>{% empty %}<tr><td colspan="3" class="muted">No data.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h2 class="card-title">Table utilisation</h2></div><div class="table-wrap"><table class="table"><tbody>{% for t in tables %}<tr><td>Table {{ t.table__number }}</td><td class="num">{{ t.sessions }} sittings</td><td class="num">{{ t.avg_minutes|default:"—" }} min</td></tr>{% empty %}<tr><td class="muted">No sessions.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+<div class="grid lg:grid-cols-3 gap-4">
+  <div class="card"><div class="card-head"><h2 class="card-title">Ingredient usage</h2><span class="text-sm muted">Purchases {% money inventory.purchase_cost %}</span></div><div class="table-wrap"><table class="table"><tbody>{% for u in inventory.usage %}<tr><td>{{ u.ingredient__name }}</td><td class="num">{{ u.qty|floatformat:"-2" }} {{ u.ingredient__unit }}</td></tr>{% empty %}<tr><td class="muted">No recipe usage.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><div class="card-head"><h2 class="card-title">Waste</h2></div><div class="table-wrap"><table class="table"><tbody>{% for u in inventory.waste %}<tr><td>{{ u.ingredient__name }}</td><td class="num">{{ u.qty|floatformat:"-2" }} {{ u.ingredient__unit }}</td></tr>{% empty %}<tr><td class="muted">No waste recorded.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card card-pad"><h2 class="card-title mb-2">Customers & loyalty</h2><div class="kv"><span class="muted">Customers</span><span>{{ retention.customers }}</span></div><div class="kv"><span class="muted">Returning</span><span>{{ retention.returning }} ({{ retention.rate }}%)</span></div><div class="kv"><span class="muted">VIP</span><span>{{ retention.vip }}</span></div><div class="kv"><span class="muted">Service charge collected</span><span>{% money cur.service_charge %}</span></div></div>
+</div>
+{% if branches_perf %}<div class="card mt-4"><div class="card-head"><h2 class="card-title">Branch performance</h2></div><div class="table-wrap"><table class="table"><thead><tr><th>Branch</th><th class="num">Orders</th><th class="num">Revenue</th><th class="num">Avg</th><th class="num">Cancel %</th></tr></thead><tbody>{% for b, s in branches_perf %}<tr><td>{{ b.name }}</td><td class="num">{{ s.orders }}</td><td class="num">{% money s.revenue %}</td><td class="num">{% money s.avg_order %}</td><td class="num">{{ s.cancellation_rate }}%</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+{{ series|json_script:"d-series" }}{{ hourly|json_script:"d-hourly" }}
+<script id="d-methods" type="application/json">[{% for m in methods %}{"m":"{{ m.method }}","t":{{ m.total|stringformat:"s" }}}{% if not forloop.last %},{% endif %}{% endfor %}]</script>
+{% endblock %}
+{% block scripts %}<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var s = JSON.parse(JSON.parse(document.getElementById("d-series").textContent));
+  var h = JSON.parse(JSON.parse(document.getElementById("d-hourly").textContent));
+  var m = JSON.parse(document.getElementById("d-methods").textContent);
+  var brand = getComputedStyle(document.documentElement).getPropertyValue("--brand").trim();
+  function draw() {
+    if (!window.Chart) return setTimeout(draw, 100);
+    Chart.defaults.font.family = "Plus Jakarta Sans"; Chart.defaults.color = "#8A8178";
+    new Chart(document.getElementById("daily"), {type: "bar", data: {labels: s.labels, datasets: [{label: "Revenue", data: s.revenue, backgroundColor: brand, borderRadius: 6}, {label: "Orders", data: s.orders, type: "line", borderColor: "#E8743B", yAxisID: "y1", tension: .3}]}, options: {scales: {y1: {position: "right", grid: {display: false}}, x: {grid: {display: false}}}}});
+    new Chart(document.getElementById("hours"), {type: "bar", data: {labels: h.labels, datasets: [{data: h.orders, backgroundColor: "#E8743B", borderRadius: 3}]}, options: {indexAxis: "y", plugins: {legend: {display: false}}}});
+    new Chart(document.getElementById("methods"), {type: "doughnut", data: {labels: m.map(function (x) { return x.m; }), datasets: [{data: m.map(function (x) { return x.t; }), backgroundColor: [brand, "#E8743B", "#2563EB", "#BE185D", "#7C4A2D", "#6D28D9", "#15803D"]}]}, options: {plugins: {legend: {position: "bottom"}}}});
+  }
+  draw();
+});
+</script>{% endblock %}

@@ -1,0 +1,41 @@
+{% load ui %}<div class="grid md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+{% for key, title, orders in cols %}
+<section aria-label="{{ title }}">
+  <div class="flex items-center justify-between mb-2 px-1"><h2 class="font-bold text-sm">{{ title }}</h2><span class="badge plain">{{ orders|length }}</span></div>
+  <div class="space-y-3">
+  {% for o in orders %}
+    <article class="card p-4 {% if o.priority != 'normal' %}ring-2 ring-[var(--bad)]{% endif %}">
+      <a href="{% url 'dashboard:order_detail' o.pk %}" class="block">
+        <div class="flex items-start justify-between gap-2">
+          <div><div class="font-extrabold text-lg">#{{ o.number }}</div>
+            <div class="text-sm muted">{% if o.table %}Table {{ o.table.number }}{% else %}{{ o.get_order_type_display }}{% endif %} · {{ o.get_source_display }}</div></div>
+          <div class="text-right"><div class="font-bold tabular">{% money o.total %}</div>{% badge o.payment_status o.get_payment_status_display %}</div>
+        </div>
+        <ul class="mt-3 space-y-1 text-sm">
+          {% for it in o.items.all %}{% if it.is_live %}<li class="flex justify-between gap-2"><span class="truncate"><strong>{{ it.quantity }}×</strong> {{ it.display_name }}</span><span class="badge b-{{ it.status }} text-[11px] h-5">{{ it.get_status_display }}</span></li>{% endif %}{% endfor %}
+        </ul>
+        {% if o.notes %}<p class="mt-2 text-sm text-[#B4501F]">“{{ o.notes }}”</p>{% endif %}
+        <div class="flex items-center justify-between mt-3 text-xs muted"><span>{{ o.created_at|time:"H:i" }} · <span data-since="{{ o.created_at|date:'c' }}"></span></span>{% if o.priority != 'normal' %}<span class="badge b-cancelled">{{ o.get_priority_display }}</span>{% endif %}</div>
+      </a>
+      {% if current_membership|can:"orders.manage" %}
+      <div class="flex gap-2 mt-3">
+        {% if key == "new" %}
+          <button class="btn btn-sm btn-primary flex-1" hx-post="{% url 'dashboard:order_action' o.pk 'accept' %}" hx-swap="none">{% icon "check" 14 %} Accept</button>
+          <button class="btn btn-sm btn-danger" hx-post="{% url 'dashboard:order_action' o.pk 'reject' %}" hx-vals='{"reason":"Unable to fulfil"}' hx-confirm="Reject order #{{ o.number }}?" hx-swap="none">Reject</button>
+        {% elif key == "ready" %}
+          <button class="btn btn-sm btn-primary flex-1" hx-post="{% url 'dashboard:order_action' o.pk 'serve' %}" hx-swap="none">Mark served</button>
+        {% elif key == "served" %}
+          {% if o.due_amount %}<a class="btn btn-sm btn-accent flex-1" href="{% url 'dashboard:pos' %}?order={{ o.pk }}">Take payment {% money o.due_amount %}</a>
+          {% else %}<button class="btn btn-sm btn-primary flex-1" hx-post="{% url 'dashboard:order_action' o.pk 'complete' %}" hx-swap="none">Complete</button>{% endif %}
+        {% else %}
+          <a class="btn btn-sm flex-1" href="{% url 'dashboard:order_detail' o.pk %}">Details</a>
+          <a class="btn btn-sm" href="{% url 'dashboard:order_ticket' o.pk %}" target="_blank" aria-label="Print kitchen ticket">{% icon "print" 14 %}</a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </article>
+  {% empty %}<div class="rounded-2xl border border-dashed border-[var(--line-strong)] p-6 text-center text-sm muted">Nothing here</div>{% endfor %}
+  </div>
+</section>
+{% endfor %}
+</div>

@@ -1,0 +1,57 @@
+{% load ui %}
+<div class="flex flex-wrap gap-6 mb-4 text-sm text-[#C9BFB2]">
+  <span>Queued <strong class="text-white text-lg">{{ stats.queued }}</strong></span>
+  <span>Cooking <strong class="text-white text-lg">{{ stats.cooking }}</strong></span>
+  <span>Ready <strong class="text-[#86efac] text-lg">{{ stats.ready }}</strong></span>
+  <span>Avg prep today <strong class="text-white text-lg">{{ stats.avg|default:"—" }}</strong>{% if stats.avg %} min{% endif %}</span>
+</div>
+{% if tickets %}
+<div class="grid gap-4" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
+{% for t in tickets %}{% with o=t.order %}
+<article class="k-card {% if o.priority != 'normal' %}k-rush{% endif %}" aria-label="Order {{ o.number }}">
+  {% if t.modified_flag and view != 'done' %}<div class="k-modified flex justify-between items-center">CHANGED BY CUSTOMER / STAFF · v{{ t.version }}
+    <button class="underline" hx-post="{% url 'dashboard:kitchen_ticket_action' t.pk 'ack' %}" hx-swap="none">OK</button></div>{% endif %}
+  <div class="k-head" style="border-top:4px solid {{ t.station.color|default:'#1F7A4D' }}">
+    <div><div class="k-num">#{{ o.number }}</div>
+      <div class="text-sm text-[#C9BFB2]">{% if o.table %}Table {{ o.table.number }}{% else %}{{ o.get_order_type_display }}{% endif %} · {{ t.station.name|default:"Kitchen" }}{% if o.priority != 'normal' %} · <span class="text-[#F87171] font-bold">{{ o.get_priority_display|upper }}</span>{% endif %}</div></div>
+    <div class="text-right"><div class="k-timer" data-since="{{ t.created_at|date:'c' }}" data-warn="{{ warn }}" data-late="{{ late }}">0:00</div>
+      <div class="text-xs text-[#8D8377]">{{ t.created_at|time:"H:i" }}</div></div>
+  </div>
+  {% if o.notes %}<div class="px-4 py-2 text-sm font-semibold text-[#FDBA74] border-b border-[#34302C]">Order note: {{ o.notes }}</div>{% endif %}
+  <div class="flex-1">
+  {% for it in t.items.all %}
+    <div class="k-item {% if it.status == 'ready' or it.status == 'served' %}item-ready{% endif %} {% if not it.is_live %}opacity-40{% endif %}">
+      <span class="k-qty">{{ it.quantity }}</span>
+      <div class="flex-1 min-w-0">
+        <div class="k-name {% if not it.is_live %}line-through{% endif %}">{{ it.display_name }}</div>
+        {% if it.addons.all %}<div class="k-mods">{% for a in it.addons.all %}{{ a.name }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+        {% if it.notes %}<div class="k-note">⚑ {{ it.notes }}</div>{% endif %}
+        {% if it.allergens %}<div class="k-allergen">Allergens: {{ it.allergens|join:", " }}</div>{% endif %}
+        {% if not it.is_live %}<div class="text-xs text-[#F87171] font-bold">{{ it.get_status_display|upper }}</div>{% endif %}
+        {% if it.is_live and view != 'done' %}<div class="flex gap-2 mt-2">
+          {% if it.status == "pending" or it.status == "accepted" %}<button class="k-btn start !h-10 !text-sm" hx-post="{% url 'dashboard:kitchen_item' it.pk 'preparing' %}" hx-swap="none">Start</button>{% endif %}
+          {% if it.status == "preparing" or it.status == "accepted" or it.status == "pending" %}<button class="k-btn ready !h-10 !text-sm" hx-post="{% url 'dashboard:kitchen_item' it.pk 'ready' %}" hx-swap="none">Ready</button>{% endif %}
+          {% if it.status == "pending" or it.status == "accepted" %}<button class="k-btn ghost !h-10 !text-sm" hx-post="{% url 'dashboard:kitchen_unavailable' it.pk %}" hx-confirm="Mark {{ it.name }} sold out and alert the manager?" hx-swap="none">86</button>{% endif %}
+          {% if it.status == "ready" %}<span class="text-sm text-[#86efac] font-bold self-center">Ready – waiting for service</span>{% endif %}
+        </div>{% endif %}
+      </div>
+    </div>
+  {% endfor %}
+  </div>
+  {% if t.clarification %}<div class="px-4 py-2 text-sm text-[#FBBF24]">Asked manager: {{ t.clarification }}</div>{% endif %}
+  {% if view != 'done' %}
+  <div class="p-3 grid grid-cols-2 gap-2 border-t border-[#34302C]">
+    {% if o.status == "pending" or o.status == "submitted" %}<button class="k-btn accept col-span-2" hx-post="{% url 'dashboard:kitchen_ticket_action' t.pk 'accept' %}" hx-swap="none">Accept order</button>{% endif %}
+    <button class="k-btn start" hx-post="{% url 'dashboard:kitchen_ticket_action' t.pk 'start' %}" hx-swap="none">Start all</button>
+    <button class="k-btn ready" hx-post="{% url 'dashboard:kitchen_ticket_action' t.pk 'ready' %}" hx-swap="none">All ready</button>
+    <button class="k-btn ghost col-span-2 !h-10 !text-sm" hx-post="{% url 'dashboard:kitchen_ticket_action' t.pk 'clarify' %}" hx-prompt="What do you need to clarify?" hx-swap="none">Request clarification</button>
+  </div>
+  {% else %}
+  <div class="p-3 border-t border-[#34302C]"><button class="k-btn ghost w-full" hx-post="{% url 'dashboard:kitchen_ticket_action' t.pk 'recall' %}" hx-swap="none">Recall to kitchen</button></div>
+  {% endif %}
+</article>
+{% endwith %}{% endfor %}
+</div>
+{% else %}
+<div class="text-center py-24 text-[#8D8377]"><div class="text-3xl font-extrabold text-[#F4EFE6]">{% if view == 'done' %}No completed tickets yet{% else %}All caught up{% endif %}</div><p class="mt-2">New orders appear here automatically with a sound alert.</p></div>
+{% endif %}

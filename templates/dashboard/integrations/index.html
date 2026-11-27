@@ -1,0 +1,29 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Integrations & API{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Integrations & API</h1><p class="page-sub">Payment gateways, SMS, printers, webhooks and API keys. Credentials are encrypted and never shown again.</p></div>
+  <a class="btn btn-primary" href="{% url 'dashboard:integration_create' %}">{% icon "plus" 16 %} Add integration</a></div>
+{% if new_key %}<div class="alert alert-success mb-4"><strong>Your new API key</strong> (copy it now – it won't be shown again):<div class="mt-2 flex gap-2"><code class="bg-white px-2 py-1 rounded border break-all flex-1" id="newkey">{{ new_key }}</code><button class="btn btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('newkey').textContent);toast('Copied')">Copy</button></div></div>{% endif %}
+<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-3 mb-6">{% for i in items %}
+<a href="{% url 'dashboard:integration_detail' i.pk %}" class="card card-pad hover:border-[var(--line-strong)]">
+  <div class="flex justify-between"><div><div class="font-bold">{{ i }}</div><div class="text-sm muted">{{ i.get_kind_display }} · {{ i.get_provider_display }}</div></div>{% badge i.status i.get_status_display %}</div>
+  <div class="text-xs muted mt-2">{% if i.is_enabled %}Enabled{% else %}Disabled{% endif %} · {{ i.request_count }} calls{% if i.last_tested_at %} · tested {{ i.last_tested_at|timesince }} ago{% endif %}</div>
+</a>{% empty %}<div class="card md:col-span-2 xl:col-span-3">{% url 'dashboard:integration_create' as new %}{% include "components/empty.html" with title="No integrations configured" text="Connect BulkSMSBD for SMS, bKash/Nagad/SSLCommerz for payments, or a network printer." action_url=new action_label="Add integration" icon_name="plug" %}</div>{% endfor %}</div>
+
+<div class="grid lg:grid-cols-2 gap-4">
+<div class="card"><div class="card-head"><h2 class="card-title">Webhooks</h2><a class="btn btn-sm" href="{% url 'dashboard:webhook_create' %}">{% icon "plus" 14 %} Add</a></div>
+  <div class="card-pad space-y-2">{% for w in webhooks %}<a class="flex justify-between text-sm" href="{% url 'dashboard:webhook_edit' w.pk %}"><span class="truncate">{{ w.url }}</span>{% if w.is_active %}<span class="badge b-active">Active</span>{% else %}<span class="badge b-draft">Off</span>{% endif %}</a>
+  {% empty %}<p class="text-sm muted">Send order, payment and reservation events to your systems (HMAC-SHA256 signed).</p>{% endfor %}</div></div>
+<div class="card"><div class="card-head"><h2 class="card-title">API keys</h2><a class="btn btn-sm btn-ghost" href="/api/docs/" target="_blank">API docs</a></div>
+  <div class="card-pad">
+  {% if has_api %}
+    <div class="space-y-2 mb-4">{% for k in keys %}<div class="flex items-center justify-between text-sm"><span><strong>{{ k.name }}</strong> <code>{{ k.prefix }}…</code> <span class="muted">{{ k.scopes|join:", "|default:"read" }} · used {{ k.usage_count }}×</span></span>
+      {% if k.is_active %}<form method="post" action="{% url 'dashboard:api_key_revoke' k.pk %}">{% csrf_token %}<button class="btn btn-sm btn-danger">Revoke</button></form>{% else %}<span class="badge b-draft">Revoked</span>{% endif %}</div>{% empty %}<p class="text-sm muted">No keys yet.</p>{% endfor %}</div>
+    <form method="post" action="{% url 'dashboard:api_key_create' %}" class="space-y-2">{% csrf_token %}<input class="input" name="name" placeholder="Key name, e.g. Delivery app" required aria-label="Key name">
+      <div class="flex flex-wrap gap-2">
+        <label class="chip gap-2"><input type="checkbox" name="scopes" value="orders"> orders</label><label class="chip gap-2"><input type="checkbox" name="scopes" value="menu"> menu</label><label class="chip gap-2"><input type="checkbox" name="scopes" value="payments"> payments</label><label class="chip gap-2"><input type="checkbox" name="scopes" value="reservations"> reservations</label><label class="chip gap-2"><input type="checkbox" name="scopes" value="inventory"> inventory</label></div>
+      <button class="btn btn-primary">Create API key</button></form>
+  {% else %}<p class="text-sm muted">API access is available on Premium and Enterprise plans. <a class="text-[var(--brand)] font-semibold" href="{% url 'dashboard:billing' %}">Upgrade</a></p>{% endif %}
+  </div></div>
+</div>
+{% endblock %}

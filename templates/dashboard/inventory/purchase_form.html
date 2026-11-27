@@ -1,0 +1,14 @@
+{% extends "dashboard/base.html" %}
+{% block page_title %}Purchase order{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="text-sm muted" href="{% url 'dashboard:purchases' %}">← Purchases</a><h1 class="page-title">{% if object %}Edit {{ object.number }}{% else %}New purchase order{% endif %}</h1></div></div>
+<form method="post" class="card card-pad max-w-4xl" novalidate>{% csrf_token %}
+  {% include "components/form_fields.html" %}
+  <h2 class="card-title mb-2">Items</h2>{{ formset.management_form }}
+  {% if formset.non_form_errors %}<div class="alert alert-error mb-2">{{ formset.non_form_errors }}</div>{% endif %}
+  <div class="table-wrap"><table class="table"><thead><tr><th>Ingredient</th><th>Quantity</th><th>Unit cost</th><th>Delete</th></tr></thead><tbody>
+  {% for f in formset %}<tr>{{ f.id }}<td class="form-field !mb-0">{{ f.ingredient }}{{ f.ingredient.errors }}</td><td class="form-field !mb-0">{{ f.quantity }}{{ f.quantity.errors }}</td><td class="form-field !mb-0">{{ f.unit_cost }}{{ f.unit_cost.errors }}</td><td>{% if f.instance.pk %}{{ f.DELETE }}{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="flex gap-2 mt-4"><button class="btn" name="submit" value="draft">Save draft</button><button class="btn btn-primary" name="submit" value="order">Save & mark ordered</button></div>
+</form>
+{% endblock %}

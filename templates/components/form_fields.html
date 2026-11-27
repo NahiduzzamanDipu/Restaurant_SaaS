@@ -1,0 +1,5 @@
+{% if form.non_field_errors %}<div class="alert alert-error mb-4">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+{% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+<div class="{{ grid|default:'form-grid' }}">
+{% for field in form.visible_fields %}{% include "components/field.html" %}{% endfor %}
+</div>

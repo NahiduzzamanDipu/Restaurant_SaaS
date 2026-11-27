@@ -1,0 +1,18 @@
+{% load ui %}<div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+{% for sr in page_obj %}
+<div class="card card-pad">
+  <div class="flex items-start justify-between gap-2">
+    <div><div class="text-lg font-extrabold">{{ sr.table.label }}</div><div class="font-semibold">{{ sr.get_kind_display }}</div>
+      {% if sr.note %}<p class="text-sm muted mt-1">“{{ sr.note }}”</p>{% endif %}</div>
+    {% badge sr.status sr.get_status_display %}
+  </div>
+  <div class="text-xs muted mt-2">{{ sr.created_at|timesince }} ago{% if sr.handled_by %} · {{ sr.handled_by.display_name }}{% endif %}</div>
+  {% if sr.is_open %}<div class="flex gap-2 mt-3">
+    {% if sr.status == "requested" %}<button class="btn btn-sm" hx-post="{% url 'dashboard:service_request_update' sr.pk %}" hx-vals='{"status":"accepted"}' hx-target="#sr">On my way</button>{% endif %}
+    <button class="btn btn-sm btn-primary" hx-post="{% url 'dashboard:service_request_update' sr.pk %}" hx-vals='{"status":"completed"}' hx-target="#sr">{% icon "check" 14 %} Done</button>
+    <button class="btn btn-sm btn-ghost" hx-post="{% url 'dashboard:service_request_update' sr.pk %}" hx-vals='{"status":"cancelled"}' hx-target="#sr">Dismiss</button>
+    {% if sr.kind == "bill" and current_membership|can:"pos.use" and sr.session_id %}<a class="btn btn-sm" href="{% url 'dashboard:pos' %}?session={{ sr.session_id }}">Open bill</a>{% endif %}
+  </div>{% endif %}
+</div>
+{% empty %}<div class="card sm:col-span-2 xl:col-span-3">{% include "components/empty.html" with title="No open requests" text="When guests tap 'Call waiter' or 'Request bill', it shows up here." icon_name="bell" %}</div>{% endfor %}
+</div>

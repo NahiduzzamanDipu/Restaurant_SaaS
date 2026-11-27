@@ -1,0 +1,10 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Purchases{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Purchase orders</h1><p class="page-sub">Order from suppliers, receive (including partial deliveries) and record supplier payments.</p></div>
+  <div class="flex gap-2"><a class="btn" href="{% url 'dashboard:suppliers_list' %}">Suppliers</a><a class="btn btn-primary" href="{% url 'dashboard:purchase_create' %}">{% icon "plus" 16 %} New PO</a></div></div>
+<div class="flex gap-2 mb-3"><a class="chip {% if not request.GET.status %}active{% endif %}" href="?">All</a>{% for v, l in statuses %}<a class="chip {% if request.GET.status == v %}active{% endif %}" href="?status={{ v }}">{{ l }}</a>{% endfor %}</div>
+<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>PO</th><th>Supplier</th><th>Status</th><th>Expected</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Due</th></tr></thead><tbody>
+{% for po in page_obj %}<tr class="cursor-pointer" onclick="location='{% url 'dashboard:purchase_detail' po.pk %}'"><td class="font-bold">{{ po.number }}</td><td>{{ po.supplier.name }}</td><td>{% badge po.status po.get_status_display %}</td><td>{{ po.expected_date|default:"—" }}</td><td class="num">{% money po.total %}</td><td class="num">{% money po.paid_amount %}</td><td class="num">{% money po.due %}</td></tr>
+{% empty %}<tr><td colspan="7">{% url 'dashboard:purchase_create' as new %}{% include "components/empty.html" with title="No purchase orders" action_url=new action_label="Create purchase order" icon_name="truck" %}</td></tr>{% endfor %}</tbody></table></div>{% include "components/pagination.html" %}</div>
+{% endblock %}

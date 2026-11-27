@@ -1,0 +1,77 @@
+{% load ui %}<div class="px-4 pt-4 pb-32">
+  <div class="card card-pad text-center">
+    <div class="text-sm muted">Order</div><div class="text-3xl font-extrabold tracking-tight">#{{ order.number }}</div>
+    <div class="mt-2">{% badge order.status order.get_status_display %}</div>
+    {% if order.status == "pending" %}<p class="text-sm muted mt-3">Waiting for the restaurant to confirm. You can still edit your items.</p>
+    {% elif order.status == "rejected" %}<p class="text-sm text-[var(--bad)] mt-3">{{ order.cancel_reason|default:"The restaurant couldn't accept this order." }}</p>
+    {% elif order.status == "cancelled" %}<p class="text-sm muted mt-3">This order was cancelled.</p>
+    {% elif order.is_active %}<p class="text-sm muted mt-3">{{ ready_count }} of {{ live_count }} item{{ live_count|pluralize }} ready{% if order.estimated_ready_at and order.status != "served" %} · est. {{ order.estimated_ready_at|time:"g:i A" }}{% endif %}</p>
+      <div class="progress mt-2"><span style="width: {{ ready_count|pct_of:live_count }}%"></span></div>{% endif %}
+    <div class="text-xs muted mt-2">Placed {{ order.created_at|time:"g:i A" }}</div>
+  </div>
+
+  {% if order.status != "rejected" and order.status != "cancelled" %}
+  <ol class="timeline card card-pad mt-3" aria-label="Order progress">{% for key, label in timeline %}
+    <li class="tl-step {% if forloop.counter0 < step %}done{% elif forloop.counter0 == step %}current{% endif %}"><div class="text-sm {% if forloop.counter0 <= step %}font-bold{% else %}muted{% endif %}">{{ label }}</div></li>{% endfor %}</ol>
+  {% endif %}
+
+  {% if has_order_cancel_request %}<div class="alert alert-warning mt-3">Cancellation requested – waiting for the restaurant.</div>{% endif %}
+
+  <section class="mt-4" aria-label="Items"><h2 class="font-extrabold text-lg mb-2">Items</h2><div class="space-y-2">
+  {% for it in items %}{% with st=states|get_item:it.pk %}
+    <div class="card p-3 {% if not it.is_live %}opacity-50{% endif %}">
+      <div class="flex gap-3 items-start">
+        <span class="w-8 h-8 rounded-lg grid place-items-center font-extrabold flex-none" style="background:var(--surface-2)">{{ it.quantity }}</span>
+        <div class="flex-1 min-w-0"><div class="font-bold leading-snug {% if not it.is_live %}line-through{% endif %}">{{ it.display_name }}</div>
+          {% for a in it.addons.all %}<div class="text-xs muted">{{ a.name }}</div>{% endfor %}
+          {% if it.notes %}<div class="text-xs text-[#B4501F]">“{{ it.notes }}”</div>{% endif %}
+          {% if it.cancelled_reason and not it.is_live %}<div class="text-xs text-[var(--bad)]">{{ it.cancelled_reason }}</div>{% endif %}</div>
+        <div class="text-right"><div class="font-bold tabular text-sm">{% money it.line_total %}</div><div class="mt-1">{% badge it.status it.get_status_display %}</div></div>
+      </div>
+      {% if owner and it.is_live %}
+        {% if it.pk in pending_requests %}<div class="text-xs font-semibold text-[var(--warn)] mt-2">Change request sent – waiting for the kitchen</div>
+        {% elif st == "editable" %}<div class="flex gap-2 mt-2"><button class="btn btn-sm" hx-get="{% url 'storefront:track_item' order.access_token it.pk %}" hx-target="#sheet" @click="sheet=true">{% icon "edit" 14 %} Edit</button>
+          <button class="btn btn-sm btn-danger" hx-post="{% url 'storefront:track_item_remove' order.access_token it.pk %}" hx-confirm="Remove {{ it.name }} from your order?" hx-target="#track">Remove</button></div>
+        {% elif st == "request" %}<div class="flex items-center gap-2 mt-2"><span class="text-xs muted flex-1">{% if it.status == "preparing" %}The kitchen has started this item.{% else %}Confirmed by the restaurant.{% endif %}</span><button class="btn btn-sm" hx-get="{% url 'storefront:track_item' order.access_token it.pk %}" hx-target="#sheet" @click="sheet=true">Request change</button></div>{% endif %}
+      {% endif %}
+    </div>{% endwith %}
+  {% endfor %}</div></section>
+
+  <div class="card card-pad mt-4">
+    <div class="kv"><span class="muted">Subtotal</span><span class="tabular">{% money order.subtotal %}</span></div>
+    {% if order.discount_total %}<div class="kv"><span class="muted">Discount</span><span class="tabular text-[var(--ok)]">−{% money order.discount_total %}</span></div>{% endif %}
+    {% if order.service_charge_total %}<div class="kv"><span class="muted">Service charge</span><span class="tabular">{% money order.service_charge_total %}</span></div>{% endif %}
+    {% if order.vat_total %}<div class="kv"><span class="muted">VAT{% if order.tax_inclusive %} (incl.){% endif %}</span><span class="tabular">{% money order.vat_total %}</span></div>{% endif %}
+    {% if order.tax_total %}<div class="kv"><span class="muted">Tax</span><span class="tabular">{% money order.tax_total %}</span></div>{% endif %}
+    {% if order.delivery_fee %}<div class="kv"><span class="muted">Delivery</span><span class="tabular">{% money order.delivery_fee %}</span></div>{% endif %}
+    <div class="kv total"><span>Total</span><span class="tabular">{% money order.total %}</span></div>
+    <div class="kv"><span class="muted">Paid</span><span class="tabular">{% money order.net_paid %}</span></div>
+    <div class="kv font-bold"><span>{% if order.due_amount %}Due{% else %}Balance{% endif %}</span><span class="tabular">{% money order.due_amount %}</span></div>
+    {% if order.credit_amount %}<p class="text-sm text-[var(--ok)] mt-1">The restaurant owes you {% money order.credit_amount %} – it will be refunded.</p>{% endif %}
+    <div class="mt-2">{% badge order.payment_status order.get_payment_status_display %}</div>
+  </div>
+
+  {% if owner %}
+  <div class="grid grid-cols-2 gap-2 mt-4">
+    {% if qr_key and order.is_active %}<a class="btn btn-lg" href="{% url 'storefront:qr_menu' qr_key %}">{% icon "plus" 18 %} Add more</a>{% endif %}
+    {% if order.table_session_id and order.due_amount and order.status != "cancelled" and order.status != "rejected" %}<button class="btn btn-lg btn-accent" hx-post="{% url 'storefront:track_bill' order.access_token %}" hx-target="#track">{% icon "receipt" 18 %} Request bill</button>{% endif %}
+    {% if qr_key %}<button class="btn btn-lg" hx-post="{% url 'storefront:qr_service' qr_key %}" hx-vals='{"kind":"call_waiter"}' hx-swap="none">{% icon "hand" 18 %} Call staff</button>{% endif %}
+    <a class="btn btn-lg" href="{% url 'storefront:track_receipt' order.access_token %}">{% icon "receipt" 18 %} Receipt</a>
+  </div>
+  {% if can_cancel and not has_order_cancel_request %}<button class="btn btn-ghost btn-block mt-2 text-[var(--bad)]" hx-post="{% url 'storefront:track_cancel' order.access_token %}" hx-confirm="Cancel this order?" hx-target="#track">Cancel order</button>
+  {% elif owner and order.is_active and not has_order_cancel_request and order.status != "served" %}<button class="btn btn-ghost btn-block mt-2 text-sm muted" hx-post="{% url 'storefront:track_cancel' order.access_token %}" hx-prompt="Why would you like to cancel?" hx-target="#track">Request cancellation</button>{% endif %}
+  {% endif %}
+
+  {% if can_review %}
+  <form class="card card-pad mt-4" hx-post="{% url 'storefront:track_review' order.access_token %}" hx-target="#track" x-data="{r:0}">
+    <h2 class="font-extrabold">How was everything?</h2>
+    <div class="flex gap-1 mt-2" role="radiogroup" aria-label="Overall rating">{% for i in "12345" %}<button type="button" class="text-3xl" :class="r >= {{ i }} ? 'text-[#F59E0B]' : 'text-[var(--line-strong)]'" @click="r={{ i }}" aria-label="{{ i }} star{{ i|pluralize }}">★</button>{% endfor %}<input type="hidden" name="rating" :value="r"></div>
+    <div class="grid grid-cols-2 gap-2 mt-3 text-sm">      <label>Food <select class="select h-9" name="food"><option value="">–</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>
+      <label>Service <select class="select h-9" name="service"><option value="">–</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>
+      <label>Cleanliness <select class="select h-9" name="cleanliness"><option value="">–</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>
+      <label>Speed <select class="select h-9" name="speed"><option value="">–</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label></div>
+    <textarea class="textarea mt-3" name="comment" rows="2" maxlength="1000" placeholder="Tell us more (optional)"></textarea>
+    <label class="check mt-2"><input type="checkbox" name="anonymous"> Post anonymously</label>
+    <button class="btn btn-primary btn-block mt-3" :disabled="!r">Send feedback</button>
+  </form>{% endif %}
+</div>

@@ -1,0 +1,9 @@
+{% extends "dashboard/base.html" %}
+{% block page_title %}Opening hours{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="text-sm muted" href="{% url 'dashboard:branches_list' %}">← Branches</a><h1 class="page-title">Opening hours · {{ branch.name }}</h1><p class="page-sub">Used for reservations and shown on your website.</p></div></div>
+<form method="post" class="card card-pad max-w-2xl">{% csrf_token %}{{ formset.management_form }}
+<table class="table"><thead><tr><th>Day</th><th>Opens</th><th>Closes</th><th>Closed</th></tr></thead><tbody>
+{% for f in formset %}<tr>{{ f.id }}{{ f.weekday }}<td class="font-semibold">{{ f.instance.get_weekday_display }}</td><td class="form-field !mb-0">{{ f.opens_at }}</td><td class="form-field !mb-0">{{ f.closes_at }}</td><td>{{ f.is_closed }}</td></tr>{% endfor %}
+</tbody></table><button class="btn btn-primary mt-3">Save hours</button></form>
+{% endblock %}

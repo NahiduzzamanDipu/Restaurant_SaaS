@@ -1,0 +1,7 @@
+{% for t in plan_tables %}
+<div class="ftable {{ t.shape }} s-{{ t.status }}" data-id="{{ t.pk }}" role="button" tabindex="0" aria-label="{{ t.label }}, {{ t.get_status_display }}"
+     style="left:{{ t.pos_x }}px;top:{{ t.pos_y }}px;width:{{ t.width }}px;height:{% if t.shape == 'rect' %}{{ t.height }}{% else %}{{ t.width }}{% endif %}px"
+     @pointerdown="start($event, $el)" @keydown.enter="open({{ t.pk }})">
+  <span>{{ t.number }}<small>{{ t.capacity }} seats</small><small>{{ t.get_status_display }}</small></span>
+</div>
+{% empty %}<div class="absolute inset-0 grid place-items-center muted text-sm">No tables on this floor.</div>{% endfor %}

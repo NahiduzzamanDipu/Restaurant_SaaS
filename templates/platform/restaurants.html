@@ -1,0 +1,11 @@
+{% extends "platform/base.html" %}{% load ui %}
+{% block page_title %}Restaurants{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Restaurants</h1></div></div>
+<form class="flex flex-wrap gap-2 mb-4"><input class="input max-w-xs" name="q" value="{{ request.GET.q }}" placeholder="Name, slug or owner email" aria-label="Search">
+  <select class="select max-w-[160px]" name="status" onchange="this.form.submit()" aria-label="Status"><option value="">Any status</option>{% for v, l in statuses %}<option value="{{ v }}" {% if request.GET.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <select class="select max-w-[180px]" name="sub" onchange="this.form.submit()" aria-label="Subscription"><option value="">Any subscription</option>{% for v, l in sub_statuses %}<option value="{{ v }}" {% if request.GET.sub == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select><button class="btn">Search</button></form>
+<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Restaurant</th><th>Owner</th><th>Plan</th><th>Subscription</th><th>Status</th><th class="num">Branches</th><th>Joined</th></tr></thead><tbody>
+{% for r in page_obj %}<tr class="cursor-pointer" onclick="location='{% url 'platform:restaurant_detail' r.pk %}'"><td><div class="font-semibold">{{ r.name }}</div><div class="text-xs muted">/{{ r.slug }}</div></td><td class="text-sm">{{ r.owner.email }}</td><td>{{ r.subscription.plan.name|default:"—" }}</td><td>{% if r.subscription %}{% badge r.subscription.status r.subscription.get_status_display %}{% endif %}</td><td>{% badge r.status r.get_status_display %}</td><td class="num">{{ r.n_branches }}</td><td class="text-sm">{{ r.created_at|date:"d M Y" }}</td></tr>
+{% empty %}<tr><td colspan="7">{% include "components/empty.html" with title="No restaurants found" icon_name="branch" %}</td></tr>{% endfor %}</tbody></table></div>{% include "components/pagination.html" %}</div>
+{% endblock %}

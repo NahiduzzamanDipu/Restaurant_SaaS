@@ -1,0 +1,11 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Customers{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Customers & loyalty</h1><p class="page-sub">{{ retention.customers }} customers · {{ retention.rate }}% returning · {{ retention.vip }} VIP</p></div></div>
+<form class="flex flex-wrap gap-2 mb-4"><input class="input max-w-xs" name="q" value="{{ request.GET.q }}" placeholder="Phone, name or email" aria-label="Search">
+  <select class="select max-w-[160px]" name="tier" onchange="this.form.submit()" aria-label="Tier"><option value="">All tiers</option>{% for v, l in tiers %}<option value="{{ v }}" {% if request.GET.tier == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select><button class="btn">Search</button></form>
+<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Customer</th><th>Tier</th><th class="num">Points</th><th class="num">Visits</th><th class="num">Spent</th><th>Last visit</th></tr></thead><tbody>
+{% for c in page_obj %}<tr class="cursor-pointer" onclick="location='{% url 'dashboard:customer_detail' c.pk %}'"><td><div class="font-semibold">{{ c.name|default:"Guest" }}{% if c.is_vip %} <span class="badge b-awaiting_payment">VIP</span>{% endif %}</div><div class="text-xs muted">{{ c.phone }}</div></td>
+<td>{{ c.get_tier_display }}</td><td class="num">{{ c.points_balance }}</td><td class="num">{{ c.visit_count }}</td><td class="num">{% money c.total_spent %}</td><td class="text-sm">{{ c.last_visit_at|date:"d M Y"|default:"—" }}</td></tr>
+{% empty %}<tr><td colspan="6">{% include "components/empty.html" with title="No customers yet" text="Customers are created when guests order with their phone or sign in with OTP." icon_name="users" %}</td></tr>{% endfor %}</tbody></table></div>{% include "components/pagination.html" %}</div>
+{% endblock %}

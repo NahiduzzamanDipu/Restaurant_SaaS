@@ -1,0 +1,26 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}{{ po.number }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="text-sm muted" href="{% url 'dashboard:purchases' %}">← Purchases</a><h1 class="page-title">{{ po.number }} {% badge po.status po.get_status_display %}</h1><p class="page-sub">{{ po.supplier.name }} · expected {{ po.expected_date|default:"—" }}</p></div>
+  <div class="flex gap-2">{% if po.status == "draft" or po.status == "ordered" %}<a class="btn" href="{% url 'dashboard:purchase_edit' po.pk %}">Edit</a>
+    <form method="post" action="{% url 'dashboard:purchase_action' po.pk 'cancel' %}">{% csrf_token %}<button class="btn btn-danger">Cancel PO</button></form>{% endif %}
+    {% if po.status == "draft" %}<form method="post" action="{% url 'dashboard:purchase_action' po.pk 'order' %}">{% csrf_token %}<button class="btn btn-primary">Mark ordered</button></form>{% endif %}</div></div>
+<div class="grid lg:grid-cols-3 gap-4">
+  <form method="post" action="{% url 'dashboard:purchase_action' po.pk 'receive' %}" class="card lg:col-span-2">{% csrf_token %}
+    <div class="card-head"><h2 class="card-title">Items & receiving</h2></div>
+    <div class="table-wrap"><table class="table"><thead><tr><th>Ingredient</th><th class="num">Ordered</th><th class="num">Received</th><th class="num">Unit cost</th><th class="num">Line</th>{% if po.status in "ordered partial draft" %}<th>Receive now</th><th>Expiry</th>{% endif %}</tr></thead><tbody>
+    {% for i in items %}<tr><td class="font-semibold">{{ i.ingredient.name }}</td><td class="num">{{ i.quantity|floatformat:"-3" }} {{ i.ingredient.unit }}</td><td class="num">{{ i.received_quantity|floatformat:"-3" }}</td><td class="num">{{ i.unit_cost|floatformat:"-4" }}</td><td class="num">{% money i.line_total %}</td>
+      {% if po.status in "ordered partial draft" %}<td><input class="input h-9 w-28" type="number" step="0.001" min="0" max="{{ i.outstanding }}" name="recv_{{ i.pk }}" placeholder="{{ i.outstanding|floatformat:'-3' }}" aria-label="Receive {{ i.ingredient.name }}"></td><td><input class="input h-9" type="date" name="exp_{{ i.pk }}" aria-label="Expiry"></td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+    {% if po.status in "ordered partial draft" %}<div class="card-pad"><button class="btn btn-primary">Receive into stock</button></div>{% endif %}
+  </form>
+  <div class="space-y-4">
+    <div class="card card-pad"><div class="kv"><span class="muted">Total</span><span>{% money po.total %}</span></div><div class="kv"><span class="muted">Paid</span><span>{% money po.paid_amount %}</span></div><div class="kv total"><span>Due</span><span>{% money po.due %}</span></div>
+      {% if po.due > 0 %}<form method="post" action="{% url 'dashboard:purchase_action' po.pk 'pay' %}" class="space-y-2 mt-3">{% csrf_token %}
+        <input class="input" type="number" step="0.01" min="0.01" name="amount" value="{{ po.due }}" aria-label="Amount">
+        <select class="select" name="method" aria-label="Method"><option value="cash">Cash</option><option value="bank">Bank transfer</option><option value="bkash">bKash</option><option value="cheque">Cheque</option></select>
+        <input class="input" name="reference" placeholder="Reference" aria-label="Reference"><button class="btn btn-primary btn-block">Record supplier payment</button></form>{% endif %}</div>
+    <div class="card"><div class="card-head"><h2 class="card-title">Supplier payments</h2></div><div class="card-pad space-y-1">{% for p in payments %}<div class="flex justify-between text-sm"><span>{{ p.paid_at }} · {{ p.method }} {{ p.reference }}</span><span>{% money p.amount %}</span></div>{% empty %}<p class="text-sm muted">None yet.</p>{% endfor %}</div></div>
+    {% if po.notes %}<div class="card card-pad text-sm">{{ po.notes }}</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

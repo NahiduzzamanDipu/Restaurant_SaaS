@@ -1,0 +1,19 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Live orders{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1 class="page-title flex items-center gap-2">Live orders <span class="live-dot" data-rt-status></span></h1>
+    <p class="page-sub">QR, POS and waiter orders arrive here instantly. Click a card for details.</p></div>
+  <div class="flex flex-wrap gap-2">
+    <a class="chip {% if not source %}active{% endif %}" href="?">All</a>
+    <a class="chip {% if source == 'qr' %}active{% endif %}" href="?source=qr">QR</a>
+    <a class="chip {% if source == 'pos' %}active{% endif %}" href="?source=pos">POS</a>
+    <a class="chip {% if source == 'waiter' %}active{% endif %}" href="?source=waiter">Waiter</a>
+    <a class="chip {% if source == 'online' %}active{% endif %}" href="?source=online">Online</a>
+    <a class="btn btn-sm" href="{% url 'dashboard:change_requests' %}">Change requests{% if pending_requests %} <span class="badge b-pending">{{ pending_requests }}</span>{% endif %}</a>
+  </div>
+</div>
+<div id="board" hx-get="{% url 'dashboard:orders_live' %}?partial=1{% if source %}&source={{ source }}{% endif %}" hx-trigger="rt[detail.type!='notification'&&detail.type!='table.status'] from:body delay:300ms, order-changed from:body" hx-swap="innerHTML">
+  {% include "dashboard/orders/partials/board.html" %}
+</div>
+{% endblock %}

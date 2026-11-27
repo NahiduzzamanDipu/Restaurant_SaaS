@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>QR cards · {{ restaurant.name }}</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Hind+Siliguri:wght@500;600&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 10mm; }
+  body { font-family: "Plus Jakarta Sans", sans-serif; margin: 0; background: #F4EFE6; color: #1E1B18; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8mm; padding: 8mm; }
+  .card { background: #fff; border-radius: 14px; border: 1px solid #E8E1D6; padding: 8mm 6mm; text-align: center; page-break-inside: avoid; border-top: 8px solid {{ restaurant.brand_color }}; }
+  .logo { height: 14mm; margin: 0 auto 2mm; display: block; } .name { font-family: Fraunces, serif; font-size: 20px; font-weight: 600; }
+  .qr svg { width: 52mm; height: 52mm; } .table { font-size: 30px; font-weight: 800; letter-spacing: -.02em; margin-top: 2mm; }
+  .en { font-weight: 700; font-size: 15px; margin-top: 2mm; } .bn { font-family: "Hind Siliguri", sans-serif; font-size: 15px; font-weight: 600; color: #4A443D; }
+  .steps { font-size: 11px; color: #8A8178; margin-top: 2mm; }
+  .bar { text-align: center; padding: 12px; } .bar button { font: 700 14px "Plus Jakarta Sans"; padding: 10px 18px; border-radius: 10px; border: 0; background: {{ restaurant.brand_color }}; color: #fff; }
+  @media print { .bar { display: none; } body { background: #fff; } }
+</style></head><body>
+<div class="bar"><button onclick="print()">Print {{ cards|length }} card{{ cards|length|pluralize }}</button></div>
+<div class="grid">{% for t, svg in cards %}
+<div class="card">
+  {% if restaurant.logo %}<img class="logo" src="{{ restaurant.logo.url }}" alt="">{% endif %}
+  <div class="name">{{ restaurant.name }}</div><div class="steps">{{ branch.name }}</div>
+  <div class="qr">{{ svg|safe }}</div>
+  <div class="table">Table {{ t.number }}</div>
+  <div class="en">Scan to View Menu &amp; Order</div>
+  <div class="bn">মেনু দেখতে ও অর্ডার করতে স্ক্যান করুন</div>
+  <div class="steps">1. Scan · 2. Choose your food · 3. Place order — no app needed<br>১. স্ক্যান · ২. খাবার বাছাই · ৩. অর্ডার দিন</div>
+</div>{% empty %}<p>No tables to print.</p>{% endfor %}</div>
+</body></html>

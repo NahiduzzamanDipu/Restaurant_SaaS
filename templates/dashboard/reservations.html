@@ -1,0 +1,32 @@
+{% extends "dashboard/base.html" %}{% load ui %}
+{% block page_title %}Reservations{% endblock %}
+{% block content %}
+<div x-data="{add:false}">
+<div class="page-head"><div><h1 class="page-title">Reservations</h1><p class="page-sub">{{ day|date:"l, d F Y" }} · {{ current_branch.name }}</p></div>
+  <button class="btn btn-primary" @click="add=true">{% icon "plus" 16 %} New reservation</button></div>
+<div class="grid grid-cols-7 gap-2 mb-4">{% for d, guests in week %}
+  <a href="?date={{ d|date:'Y-m-d' }}" class="card p-2 text-center {% if d == day %}!border-[var(--brand)] bg-[var(--brand-soft)]{% endif %}"><div class="text-xs muted">{{ d|date:"D" }}</div><div class="font-extrabold">{{ d|date:"d" }}</div><div class="text-xs {% if guests %}text-[var(--brand)] font-semibold{% else %}muted{% endif %}">{{ guests }} guests</div></a>
+{% endfor %}</div>
+<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Time</th><th>Guest</th><th>Party</th><th>Table</th><th>Status</th><th>Deposit</th><th class="text-right">Actions</th></tr></thead><tbody>
+{% for r in reservations %}<tr>
+  <td class="font-bold">{{ r.time|time:"H:i" }}</td>
+  <td><div class="font-semibold">{{ r.name }}</div><div class="text-xs muted">{{ r.phone }} · {{ r.code }}</div>{% if r.special_request %}<div class="text-xs text-[#B4501F]">{{ r.special_request }}</div>{% endif %}</td>
+  <td>{{ r.party_size }}</td>
+  <td><form method="post" action="{% url 'dashboard:reservation_action' r.pk 'assign' %}">{% csrf_token %}<select class="select h-8 text-sm w-32" name="table" onchange="this.form.submit()" aria-label="Assign table"><option value="">{% if r.table %}{{ r.table.label }}{% else %}Assign…{% endif %}</option>{% for t in tables %}{% if t.capacity >= r.party_size %}<option value="{{ t.pk }}">{{ t.label }} ({{ t.capacity }})</option>{% endif %}{% endfor %}</select></form></td>
+  <td>{% badge r.status r.get_status_display %}</td>
+  <td class="text-sm">{% if r.deposit_amount %}{% if r.deposit_paid %}<span class="badge b-paid">Paid</span>{% else %}<form method="post" action="{% url 'dashboard:reservation_action' r.pk 'deposit' %}" class="flex gap-1">{% csrf_token %}<input class="input h-8 w-24" name="reference" placeholder="Ref" aria-label="Deposit reference"><button class="btn btn-sm">{% money r.deposit_amount %}</button></form>{% endif %}{% else %}—{% endif %}</td>
+  <td class="text-right whitespace-nowrap">
+    {% if r.status == "pending" %}<form class="inline" method="post" action="{% url 'dashboard:reservation_action' r.pk 'confirmed' %}">{% csrf_token %}<button class="btn btn-sm btn-primary">Confirm</button></form>
+      <form class="inline" method="post" action="{% url 'dashboard:reservation_action' r.pk 'rejected' %}">{% csrf_token %}<button class="btn btn-sm">Reject</button></form>{% endif %}
+    {% if r.status == "confirmed" %}<form class="inline" method="post" action="{% url 'dashboard:reservation_action' r.pk 'seated' %}">{% csrf_token %}<button class="btn btn-sm btn-primary">Seat</button></form>
+      <form class="inline" method="post" action="{% url 'dashboard:reservation_action' r.pk 'no_show' %}">{% csrf_token %}<button class="btn btn-sm">No-show</button></form>
+      <form class="inline" method="post" action="{% url 'dashboard:reservation_action' r.pk 'cancelled' %}">{% csrf_token %}<button class="btn btn-sm btn-danger">Cancel</button></form>{% endif %}
+    {% if r.status == "seated" %}<form class="inline" method="post" action="{% url 'dashboard:reservation_action' r.pk 'completed' %}">{% csrf_token %}<button class="btn btn-sm">Complete</button></form>{% endif %}
+  </td></tr>
+{% empty %}<tr><td colspan="7">{% include "components/empty.html" with title="No reservations on this day" text="Online bookings from your website appear here." icon_name="calendar" %}</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="overlay" x-show="add" x-cloak @click="add=false"></div>
+<div class="modal" x-show="add" x-cloak><form method="post" action="{% url 'dashboard:reservation_create' %}" class="p-5">{% csrf_token %}
+  <div class="flex justify-between mb-3"><h2 class="text-lg font-extrabold">New reservation</h2><button type="button" class="btn btn-ghost btn-icon" @click="add=false" aria-label="Close">{% icon "x" 18 %}</button></div>
+  {% include "components/form_fields.html" with grid="grid sm:grid-cols-2 gap-x-3" %}<button class="btn btn-primary btn-block">Create</button></form></div>
+</div>
+{% endblock %}

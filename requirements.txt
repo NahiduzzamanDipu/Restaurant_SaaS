@@ -1,0 +1,26 @@
+# Runtime
+Django>=5.2,<6.0
+djangorestframework==3.18.3
+drf-spectacular==0.30.0
+django-filter==26.2
+channels==4.3.2
+channels-redis==4.3.0
+daphne==4.2.3
+celery==5.7.0
+redis==8.2.0
+django-redis==7.0.0
+PyMySQL==1.2.4
+cryptography==50.0.2
+qrcode==8.2
+pillow==13.0.0
+django-environ==0.14.0
+openpyxl==3.1.5
+whitenoise==6.12.0
+gunicorn==27.0.1
+uvicorn[standard]==0.54.0
+
+# Dev / test
+pytest==9.2.0
+pytest-django==4.14.0
+ruff==0.17.6
+black==26.10.1

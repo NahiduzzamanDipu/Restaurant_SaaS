@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% load ui %}
+{% block body %}<div class="min-h-screen grid place-items-center p-6"><div class="card card-pad max-w-md text-center">
+<div class="empty-icon">{% icon "alert" 22 %}</div>
+<h1 class="text-xl font-extrabold">{{ restaurant.name }} is suspended</h1>
+<p class="muted mt-2">{% if restaurant.suspended_reason == "subscription_expired" %}The subscription expired. Renew to restore access – your data is safe.{% else %}{{ restaurant.suspended_reason|default:"Contact support for details." }}{% endif %}</p>
+<div class="flex gap-2 justify-center mt-5">{% if current_membership.role == "owner" %}<a class="btn btn-primary" href="{% url 'dashboard:billing' %}">Renew subscription</a>{% endif %}
+<form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="btn">Sign out</button></form></div>
+</div></div>{% endblock %}

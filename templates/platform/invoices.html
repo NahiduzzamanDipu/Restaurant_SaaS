@@ -1,0 +1,10 @@
+{% extends "platform/base.html" %}{% load ui %}
+{% block page_title %}SaaS billing{% endblock %}
+{% block content %}{% with currency_symbol="৳" %}
+<div class="page-head"><div><h1 class="page-title">SaaS invoices</h1><p class="page-sub">Verify bank / bKash / Nagad / Rocket transfers to activate subscriptions.</p></div>
+  <div class="flex gap-2"><a class="chip {% if not request.GET.status %}active{% endif %}" href="?">All</a>{% for v, l in statuses %}<a class="chip {% if request.GET.status == v %}active{% endif %}" href="?status={{ v }}">{{ l }}</a>{% endfor %}</div></div>
+<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Invoice</th><th>Restaurant</th><th>Plan</th><th>Method / TxID</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead><tbody>
+{% for i in page_obj %}<tr><td class="font-semibold">{{ i.number }}<div class="text-xs muted">{{ i.created_at|date:"d M Y" }}</div></td><td><a href="{% url 'platform:restaurant_detail' i.restaurant_id %}">{{ i.restaurant.name }}</a></td><td>{{ i.plan.name }} · {{ i.billing_cycle }}</td><td class="text-sm">{{ i.get_payment_method_display|default:"—" }} <code>{{ i.transaction_id|default:"" }}</code></td><td class="num">{% money i.amount %}</td><td>{% badge i.status i.get_status_display %}</td>
+<td class="text-right whitespace-nowrap">{% if i.status == "due" or i.status == "pending" %}<form class="inline" method="post" action="{% url 'platform:invoice_action' i.pk 'paid' %}">{% csrf_token %}<button class="btn btn-sm btn-primary">Mark paid</button></form><form class="inline" method="post" action="{% url 'platform:invoice_action' i.pk 'void' %}">{% csrf_token %}<button class="btn btn-sm">Void</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7">{% include "components/empty.html" with title="No invoices" icon_name="receipt" %}</td></tr>{% endfor %}</tbody></table></div>{% include "components/pagination.html" %}</div>
+{% endwith %}{% endblock %}

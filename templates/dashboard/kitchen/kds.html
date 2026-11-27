@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}Kitchen · {{ current_branch.name }}{% endblock %}
+{% block body_class %}kds{% endblock %}
+{% block body_attrs %}data-rt-url="/ws/staff/{{ current_branch.pk }}/" data-rt-poll="10000" x-data="kds()" :data-sound="sound ? 'on' : 'off'"{% endblock %}
+{% block body %}
+<header class="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-[#34302C] sticky top-0 z-20" style="background:#121110">
+  <a href="{% url 'accounts:post_login' %}" class="font-extrabold text-lg flex items-center gap-2">{% icon "kitchen" 22 %} Kitchen</a>
+  <span class="text-sm text-[#C9BFB2]">{{ current_branch.name }}</span>
+  <span class="live-dot" data-rt-status></span>
+  <nav class="flex gap-2 overflow-x-auto" aria-label="Stations">
+    <a class="chip !border-[#34302C] {% if not station_id %}!bg-[#F4EFE6] !text-[#121110]{% else %}!bg-[#2B2825] !text-[#F4EFE6]{% endif %}" href="?view={{ view }}">All stations</a>
+    {% for s in stations %}<a class="chip !border-[#34302C] {% if station_id == s.pk|stringformat:'s' %}!bg-[#F4EFE6] !text-[#121110]{% else %}!bg-[#2B2825] !text-[#F4EFE6]{% endif %}" href="?station={{ s.pk }}&view={{ view }}"><span class="w-2 h-2 rounded-full mr-2" style="background:{{ s.color }}"></span>{{ s.name }}</a>{% endfor %}
+  </nav>
+  <div class="ml-auto flex items-center gap-2">
+    <input class="input h-10 !bg-[#1F1D1B] !border-[#34302C] !text-white w-36" type="search" placeholder="Order / table" aria-label="Search tickets" x-model="q" @input.debounce.300ms="reload()">
+    <a class="k-btn inline-flex items-center {% if view != 'done' %}!bg-[#F4EFE6] !text-[#121110]{% else %}ghost{% endif %}" href="?view=active{% if station_id %}&station={{ station_id }}{% endif %}">Active</a>
+    <a class="k-btn inline-flex items-center {% if view == 'done' %}!bg-[#F4EFE6] !text-[#121110]{% else %}ghost{% endif %}" href="?view=done{% if station_id %}&station={{ station_id }}{% endif %}">Completed</a>
+    <button class="k-btn ghost" @click="sound=!sound; if(sound) beep()" :aria-label="sound ? 'Mute alerts' : 'Unmute alerts'">{% icon "volume" 20 %}<span x-text="sound ? '' : ' off'"></span></button>
+    <button class="k-btn ghost" @click="full()" aria-label="Full screen">{% icon "fullscreen" 20 %}</button>
+  </div>
+</header>
+<main id="tickets" class="p-4"
+      hx-get="{% url 'dashboard:kitchen_tickets' %}" hx-vals='js:{station:"{{ station_id }}", view:"{{ view }}", q: (document.querySelector("[x-model=q]")||{}).value||""}'
+      hx-trigger="load, rt[detail.type!='notification'&&detail.type!='table.status'&&detail.type!='service.request'] from:body delay:250ms, kds-refresh from:body, every 30s">
+  <div class="grid gap-4" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">{% for i in "1234" %}<div class="k-card h-64 skeleton !bg-[#1F1D1B]"></div>{% endfor %}</div>
+</main>
+{% endblock %}
+{% block scripts %}<script>
+function kds() {
+  return {
+    sound: true, q: "",
+    reload() { htmx.trigger("#tickets", "kds-refresh"); },
+    full() { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function(){}); else document.exitFullscreen(); }
+  };
+}
+document.addEventListener("rt", function (e) {
+  if (e.detail && (e.detail.type === "order.updated") && document.body.dataset.sound !== "off") beep("alert");
+});
+</script>{% endblock %}
