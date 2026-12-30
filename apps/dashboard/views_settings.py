@@ -252,6 +252,8 @@ def billing(request):
 def billing_action(request, name):
     r = request.restaurant
     sub = subs.get_subscription(r)
+    if sub is None:
+        raise BusinessError("No active subscription found.")
     if name == "change":
         plan = get_object_or_404(Plan, pk=request.POST.get("plan"), is_active=True)
         inv = subs.change_plan(sub, plan, request.POST.get("cycle") or sub.billing_cycle)
@@ -318,6 +320,8 @@ def _branches_perf(r, start, end):
 def reports_export(request, kind):
     r = request.restaurant
     branch = None if request.GET.get("branch") == "all" else request.branch
+    if request.GET.get("branch") == "all" and request.membership.role not in ("owner", "admin", "manager"):
+        branch = request.branch
     start, end = rpt.date_range(request.GET)
     fmt = request.GET.get("format", "csv")
     if fmt == "xlsx":
@@ -332,7 +336,7 @@ def reports_export(request, kind):
         ws.title = kind[:30]
         ws.append(header)
         for row in rows:
-            ws.append([str(c) if c is not None else "" for c in row])
+            ws.append([_csv_safe(c) if isinstance(c, str) else (str(c) if c is not None else "") for c in row])
         resp = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         resp["Content-Disposition"] = f'attachment; filename="{fname}.xlsx"'
         wb.save(resp)
@@ -348,7 +352,7 @@ def reports_export(request, kind):
 
 def _csv_safe(v):
     s = "" if v is None else str(v)
-    return "'" + s if s[:1] in ("=", "+", "-", "@") else s  # CSV formula injection guard
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s  # CSV formula injection guard
 
 
 def _export_rows(r, branch, start, end, kind):
