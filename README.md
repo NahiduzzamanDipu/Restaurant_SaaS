@@ -31,6 +31,13 @@ Tests (need a MySQL/MariaDB user that may create `test_<DB_NAME>`):
 pytest            # 39 tests: tenant isolation, pricing, editing rules, KDS, payments, concurrency, WebSockets, full scenario
 ```
 
+Standalone unit checks (run without MySQL/Django or Node dependencies):
+
+```bash
+python -m unittest tests/test_unit_helpers.py -v
+node --test tests/test_static_js.mjs
+```
+
 ### Demo data (local development only)
 
 `seed_demo` creates these accounts, all with password **`Demo@12345`**:
