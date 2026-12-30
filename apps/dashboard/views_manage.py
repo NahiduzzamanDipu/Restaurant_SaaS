@@ -127,14 +127,22 @@ def floor_layout_save(request):
         data = json.loads(request.body or "[]")
     except ValueError:
         return JsonResponse({"ok": False}, status=400)
-    ids = {int(d["id"]): d for d in data if "id" in d}
-    for t in Table.objects.for_tenant(request.restaurant).filter(pk__in=ids.keys(), branch=request.branch):
-        d = ids[t.pk]
-        t.pos_x, t.pos_y = max(0, int(d.get("x", t.pos_x))), max(0, int(d.get("y", t.pos_y)))
-        t.width = min(400, max(50, int(d.get("w", t.width))))
-        t.height = min(400, max(50, int(d.get("h", t.height))))
+    if not isinstance(data, list):
+        return JsonResponse({"ok": False}, status=400)
+    try:
+        ids = {int(d["id"]): d for d in data if isinstance(d, dict) and "id" in d}
+        updates = []
+        for t in Table.objects.for_tenant(request.restaurant).filter(pk__in=ids.keys(), branch=request.branch):
+            d = ids[t.pk]
+            t.pos_x, t.pos_y = max(0, int(d.get("x", t.pos_x))), max(0, int(d.get("y", t.pos_y)))
+            t.width = min(400, max(50, int(d.get("w", t.width))))
+            t.height = min(400, max(50, int(d.get("h", t.height))))
+            updates.append(t)
+    except (TypeError, ValueError):
+        return JsonResponse({"ok": False}, status=400)
+    for t in updates:
         t.save(update_fields=["pos_x", "pos_y", "width", "height"])
-    return JsonResponse({"ok": True, "saved": len(ids)})
+    return JsonResponse({"ok": True, "saved": len(updates)})
 
 
 @staff_required("tables.view")
@@ -164,7 +172,11 @@ def table_action(request, pk, name):
     if not manage:
         raise BusinessError("Not allowed.")
     if name == "open":
-        tsvc.get_or_open_session(t, opened_by=request.user, guest_count=int(p.get("guests") or 0))
+        try:
+            guests = max(0, int(p.get("guests") or 0))
+        except (TypeError, ValueError):
+            raise BusinessError("Invalid guest count.")
+        tsvc.get_or_open_session(t, opened_by=request.user, guest_count=guests)
         msg = "Session opened"
     elif name == "close":
         if not session:
@@ -368,8 +380,11 @@ def addon_group_delete(request, pk):
 @staff_required("menu.manage")
 def categories_reorder(request):
     try:
-        ids = [int(i) for i in json.loads(request.body or "[]")]
-    except ValueError:
+        raw = json.loads(request.body or "[]")
+        if not isinstance(raw, list):
+            return JsonResponse({"ok": False}, status=400)
+        ids = [int(i) for i in raw]
+    except (TypeError, ValueError):
         return JsonResponse({"ok": False}, status=400)
     for idx, cid in enumerate(ids):
         Category.objects.for_tenant(request.restaurant).filter(pk=cid).update(sort_order=idx)
@@ -500,8 +515,10 @@ def purchase_detail(request, pk):
 def purchase_action(request, pk, name):
     po = get_object_or_404(PurchaseOrder.objects.for_tenant(request.restaurant), pk=pk)
     if name == "receive":
-        qty = {int(k.split("_")[1]): v for k, v in request.POST.items() if k.startswith("recv_") and v}
-        exp = {int(k.split("_")[1]): v for k, v in request.POST.items() if k.startswith("exp_") and v}
+        qty = {int(k.split("_", 1)[1]): v for k, v in request.POST.items()
+               if k.startswith("recv_") and v and k.split("_", 1)[1].isdigit()}
+        exp = {int(k.split("_", 1)[1]): v for k, v in request.POST.items()
+               if k.startswith("exp_") and v and k.split("_", 1)[1].isdigit()}
         inv.receive_purchase_order(po, qty, request.user, exp)
         messages.success(request, "Stock received.")
     elif name == "pay":

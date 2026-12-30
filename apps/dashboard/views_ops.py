@@ -8,6 +8,7 @@ from django.db.models import Prefetch, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.core.exceptions import BusinessError
@@ -196,10 +197,15 @@ def pos_cart(request):
     if p is not None:
         act = p.get("act")
         if act == "add":
-            cart["lines"].append({"key": uuid.uuid4().hex[:10], "item_id": int(p["item_id"]),
+            try:
+                item_id = int(p["item_id"])
+                qty = max(1, min(50, int(p.get("quantity") or 1)))
+            except (KeyError, TypeError, ValueError):
+                return HttpResponse(status=400)
+            cart["lines"].append({"key": uuid.uuid4().hex[:10], "item_id": item_id,
                                   "variation_id": p.get("variation_id") or None,
-                                  "addon_ids": [int(a) for a in p.getlist("addon_ids") if a],
-                                  "quantity": max(1, int(p.get("quantity") or 1)), "notes": p.get("notes", "")[:255]})
+                                  "addon_ids": [int(a) for a in p.getlist("addon_ids") if a.isdigit()],
+                                  "quantity": qty, "notes": p.get("notes", "")[:255]})
         elif act in ("inc", "dec", "del"):
             for ln in cart["lines"]:
                 if ln["key"] == p.get("key"):
@@ -212,7 +218,8 @@ def pos_cart(request):
                     break
         elif act == "meta":
             cart["order_type"] = p.get("order_type", cart["order_type"])
-            cart["table_id"] = int(p["table_id"]) if p.get("table_id") else None
+            raw_table = p.get("table_id")
+            cart["table_id"] = int(raw_table) if raw_table and raw_table.isdigit() else None
             cart["phone"] = p.get("phone", "")[:20]
             cart["name"] = p.get("name", "")[:120]
             cart["coupon"] = p.get("coupon", "")[:30]
@@ -277,15 +284,22 @@ def pos_checkout(request, pk):
     ctx = {"order": order, "methods": request.restaurant.settings.payment_methods, "split": split,
            "payments": order.payments.all(), "idem": uuid.uuid4().hex}
     if split == "equal":
-        ways = int(request.GET.get("ways") or 2)
+        raw_ways = request.GET.get("ways") or 2
         try:
+            ways = int(raw_ways)
             ctx["equal_amounts"] = pay.split_equal_amounts(order, ways)
+        except (TypeError, ValueError):
+            ways = 2
+            ctx["error"] = "Split between 2 and 20 people."
         except BusinessError as e:
             ctx["error"] = e.message
         ctx["ways"] = ways
     elif split == "items" and request.GET.getlist("items"):
-        ctx["item_amount"] = pay.split_by_items_amount(order, request.GET.getlist("items"))
-        ctx["selected"] = [int(i) for i in request.GET.getlist("items")]
+        try:
+            ctx["item_amount"] = pay.split_by_items_amount(order, request.GET.getlist("items"))
+            ctx["selected"] = [int(i) for i in request.GET.getlist("items")]
+        except (BusinessError, TypeError, ValueError) as e:
+            ctx["error"] = getattr(e, "message", "Invalid item selection.")
     return render(request, "dashboard/pos/partials/checkout.html", ctx)
 
 
@@ -356,7 +370,10 @@ def shift_action(request, name):
             raise BusinessError("Open a shift first.")
         pay.cash_movement(shift, request.POST.get("amount") or 0, name, request.POST.get("note", ""))
         messages.success(request, "Cash drawer updated.")
-    return redirect(request.POST.get("next") or "dashboard:pos")
+    nxt = request.POST.get("next")
+    if nxt and url_has_allowed_host_and_scheme(nxt, {request.get_host()}, request.is_secure()):
+        return redirect(nxt)
+    return redirect("dashboard:pos")
 
 
 @staff_required("pos.use")
@@ -412,7 +429,11 @@ def waiter_action(request, table_id, name):
     session = table.active_session
     p = request.POST
     if name == "open":
-        tsvc.get_or_open_session(table, opened_by=request.user, guest_count=int(p.get("guests") or 0))
+        try:
+            guests = max(0, int(p.get("guests") or 0))
+        except (TypeError, ValueError):
+            raise BusinessError("Invalid guest count.")
+        tsvc.get_or_open_session(table, opened_by=request.user, guest_count=guests)
         msg = "Table opened"
     elif name == "order":
         if session is None:
@@ -496,7 +517,10 @@ def refund_request(request, payment_id):
     r = pay.request_refund(p, amount=request.POST.get("amount") or 0, reason=request.POST.get("reason", ""),
                            user=request.user, can_approve=request.membership.has_perm("payments.refund"))
     messages.success(request, "Refund processed." if r.status == "completed" else "Refund sent for approval.")
-    return redirect(request.POST.get("next") or "dashboard:payments")
+    nxt = request.POST.get("next")
+    if nxt and url_has_allowed_host_and_scheme(nxt, {request.get_host()}, request.is_secure()):
+        return redirect(nxt)
+    return redirect("dashboard:payments")
 
 
 @require_POST
