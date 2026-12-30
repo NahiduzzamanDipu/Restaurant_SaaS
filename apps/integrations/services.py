@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import time
+import urllib.parse
 import urllib.request
 from datetime import timedelta
 
@@ -44,14 +45,30 @@ def dispatch_webhooks(restaurant_id, event_type, payload):
 
 
 def sign(secret, body: bytes, ts: str):
-    return hmac.new(secret.encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+    return hmac.new((secret or "").encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+
+
+def is_valid_webhook_url(url: str) -> bool:
+    try:
+        parsed = urllib.parse.urlsplit((url or "").strip())
+    except ValueError:
+        return False
+    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
 
 
 def send_webhook(delivery):
     hook = delivery.webhook
+    delivery.attempts += 1
+    if not is_valid_webhook_url(hook.url):
+        delivery.response_code = None
+        delivery.response_body = "Invalid webhook URL (must use http or https)"
+        delivery.status = "dead"
+        delivery.next_retry_at = None
+        delivery.save()
+        return False
     body = json.dumps(delivery.payload, default=str).encode()
     ts = str(int(time.time()))
-    req = urllib.request.Request(hook.url, data=body, method="POST", headers={
+    req = urllib.request.Request(hook.url.strip(), data=body, method="POST", headers={
         "Content-Type": "application/json",
         "X-Webhook-Event": delivery.event,
         "X-Webhook-Id": delivery.event_id,
@@ -59,7 +76,6 @@ def send_webhook(delivery):
         "X-Webhook-Signature": sign(hook.secret, body, ts),
         "User-Agent": "RestaurantSaaS-Webhooks/1.0",
     })
-    delivery.attempts += 1
     try:
         with urllib.request.urlopen(req, timeout=8) as resp:  # noqa: S310 - tenant-configured URL
             delivery.response_code = resp.status
@@ -95,10 +111,12 @@ def test_integration(integration):
         if integration.provider == "bulksmsbd":
             from apps.notifications.providers import BulkSMSBDProvider
 
-            if not creds.get("api_key") or not creds.get("sender_id"):
+            api_key = (creds.get("api_key") or "").strip()
+            sender_id = (creds.get("sender_id") or "").strip()
+            if not api_key or not sender_id:
                 ok, message = False, "api_key and sender_id are required"
             else:
-                message = BulkSMSBDProvider(creds["api_key"], creds["sender_id"],
+                message = BulkSMSBDProvider(api_key, sender_id,
                                             integration.config.get("api_url") or None).balance()
                 ok = "error" not in message.lower()
         elif integration.provider == "smtp":
@@ -117,9 +135,12 @@ def test_integration(integration):
         elif integration.provider == "escpos_network":
             import socket
 
-            host, port = integration.config.get("host"), int(integration.config.get("port") or 9100)
+            host = (integration.config.get("host") or "").strip()
+            port = int(integration.config.get("port") or 9100)
             if not host:
                 ok, message = False, "Printer host is required"
+            elif not (1 <= port <= 65535):
+                ok, message = False, "Printer port must be between 1 and 65535"
             else:
                 with socket.create_connection((host, port), timeout=3):
                     ok, message = True, f"Printer reachable at {host}:{port}"
