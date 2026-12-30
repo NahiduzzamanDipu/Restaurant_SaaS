@@ -72,7 +72,7 @@ class TokenView(APIView):
     @extend_schema(request={"application/json": {"type": "object", "properties": {
         "email": {"type": "string"}, "password": {"type": "string"}}}}, responses={200: dict})
     def post(self, request):
-        user = authenticate(request, email=(request.data.get("email") or "").lower(),
+        user = authenticate(request, email=(request.data.get("email") or "").strip().lower(),
                             password=request.data.get("password") or "")
         if user is None or not StaffMembership.objects.filter(user=user, is_active=True).exists():
             return Response({"error": {"code": "invalid_credentials", "message": "Invalid credentials."}},
@@ -308,7 +308,9 @@ class ReservationViewSet(TenantViewSetMixin, mixins.ListModelMixin, mixins.Retri
     @action(detail=True, methods=["post"])
     def status(self, request, pk=None):
         r = self.get_object()
-        resv.set_status(r, request.data.get("status"), user=actor(request))
+        ser = s.StatusSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        resv.set_status(r, ser.validated_data["status"], user=actor(request), note=ser.validated_data["reason"])
         return Response(self.get_serializer(r).data)
 
 
@@ -362,7 +364,7 @@ class NotificationViewSet(TenantViewSetMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = s.NotificationSerializer
 
     def get_queryset(self):
-        return Notification.objects.filter(restaurant=self.restaurant, branch=self.branch)[:100]
+        return Notification.objects.filter(restaurant=self.restaurant, branch=self.branch)
 
 
 class StaffViewSet(TenantViewSetMixin, viewsets.ReadOnlyModelViewSet):
