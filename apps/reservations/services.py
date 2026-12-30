@@ -30,14 +30,28 @@ def available_tables(branch, party_size, starts_at, ends_at, exclude_id=None):
     return [t for t in tables if not table_conflicts(t, starts_at, ends_at, exclude_id)]
 
 
+def _parse_party_size(value):
+    if isinstance(value, bool):
+        raise BusinessError("Party size must be between 1 and 50.")
+    try:
+        party_size = int(value)
+    except (TypeError, ValueError):
+        raise BusinessError("Party size must be between 1 and 50.")
+    if party_size < 1 or party_size > 50:
+        raise BusinessError("Party size must be between 1 and 50.")
+    return party_size
+
+
 def create_reservation(*, branch, name, phone, party_size, date, time, email="", special_request="", table=None,
                        customer=None, source="website", user=None, auto_confirm=False, preferred_section=""):
     from apps.subscriptions.services import require_feature
 
     require_feature(branch.restaurant, "reservations", "Reservations")
-    party_size = int(party_size)
-    if party_size < 1 or party_size > 50:
-        raise BusinessError("Party size must be between 1 and 50.")
+    name = (name or "").strip()
+    phone = (phone or "").strip()
+    if not name or not phone:
+        raise BusinessError("Guest name and phone number are required.")
+    party_size = _parse_party_size(party_size)
     rs = branch.restaurant.settings
     starts_at, ends_at = _window(date, time, rs.reservation_slot_minutes)
     if starts_at < timezone.now() - timedelta(minutes=5):
@@ -60,10 +74,10 @@ def create_reservation(*, branch, name, phone, party_size, date, time, email="",
             if auto_confirm and free:
                 table = free[0]
         r = Reservation(restaurant=branch.restaurant, branch=branch, table=table, customer=customer, name=name[:120],
-                        phone=phone[:20], email=email, party_size=party_size, date=date, time=time,
+                        phone=phone[:20], email=(email or "").strip(), party_size=party_size, date=date, time=time,
                         duration_minutes=rs.reservation_slot_minutes, starts_at=starts_at, ends_at=ends_at,
                         special_request=(special_request or "")[:500], source=source, handled_by=user,
-                        deposit_amount=rs.reservation_deposit, preferred_section=preferred_section[:60],
+                        deposit_amount=rs.reservation_deposit, preferred_section=(preferred_section or "")[:60],
                         status=Reservation.Status.CONFIRMED if auto_confirm else Reservation.Status.PENDING)
         r.save()
     publish("reservation.created", restaurant_id=branch.restaurant_id, branch_id=branch.pk, customer=False,
@@ -82,14 +96,18 @@ def create_reservation(*, branch, name, phone, party_size, date, time, email="",
 def update_reservation(r, *, date=None, time=None, party_size=None, special_request=None):
     if r.status not in (Reservation.Status.PENDING, Reservation.Status.CONFIRMED):
         raise BusinessError("This reservation can no longer be modified.")
+    parsed_party = _parse_party_size(party_size) if party_size is not None else None
     with transaction.atomic():
         r = Reservation.objects.select_for_update().get(pk=r.pk)
         r.date = date or r.date
         r.time = time or r.time
-        r.party_size = int(party_size or r.party_size)
+        if parsed_party is not None:
+            r.party_size = parsed_party
         if special_request is not None:
-            r.special_request = special_request[:500]
+            r.special_request = (special_request or "")[:500]
         r.starts_at, r.ends_at = _window(r.date, r.time, r.duration_minutes)
+        if r.starts_at < timezone.now() - timedelta(minutes=5):
+            raise BusinessError("Choose a time in the future.")
         if r.table_id and (r.table.capacity < r.party_size or table_conflicts(r.table, r.starts_at, r.ends_at, r.pk)):
             r.table = None
             r.status = Reservation.Status.PENDING
