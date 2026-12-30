@@ -56,6 +56,8 @@ def quote_lines(restaurant, branch, lines, *, check_availability=True):
 
 
 def _int(v):
+    if isinstance(v, bool):
+        return None
     try:
         return int(v)
     except (TypeError, ValueError):
@@ -219,6 +221,7 @@ def _create_order_tx(*, restaurant, branch, lines, source, order_type, table, ta
     gross = sum((q.gross for q in quotes), ZERO)
     item_disc = sum((q.discount for q in quotes), ZERO)
     coupon = None
+    coupon_code = (coupon_code or "").strip()
     if coupon_code:
         coupon, _ = validate_coupon(restaurant, coupon_code, branch=branch, subtotal=gross - item_disc,
                                     customer=customer)
@@ -232,11 +235,12 @@ def _create_order_tx(*, restaurant, branch, lines, source, order_type, table, ta
         restaurant=restaurant, branch=branch, number=f"{prefix}{1000 + seq}", seq=seq, business_date=business_date,
         table=table, table_session=table_session, customer=customer, source=source, order_type=order_type,
         status=status, priority=priority, coupon=coupon, rates_snapshot=rates_from_settings(rs),
-        notes=(notes or "").strip()[:500], customer_name=(customer_name or "")[:120],
-        customer_phone=(customer_phone or "")[:20], delivery_address=(delivery_address or "")[:255],
-        delivery_fee=money(delivery_fee), delivery_distance_km=delivery_distance_km,
+        notes=(notes or "").strip()[:500], customer_name=(customer_name or "").strip()[:120],
+        customer_phone=(customer_phone or "").strip()[:20], delivery_address=(delivery_address or "").strip()[:255],
+        delivery_fee=max(ZERO, money(delivery_fee)), delivery_distance_km=delivery_distance_km,
         delivery_status=Order.DeliveryStatus.PENDING if order_type == Order.Type.DELIVERY else "",
-        pickup_time=pickup_time, guest_count=guest_count or 0, idempotency_key=idempotency_key or None,
+        pickup_time=pickup_time, guest_count=max(0, _int(guest_count) or 0),
+        idempotency_key=idempotency_key or None,
         device_key=device_key or "", created_by=created_by, accepted_at=now if auto_accept else None,
         estimated_ready_at=now + timedelta(minutes=prep),
     )
@@ -246,8 +250,12 @@ def _create_order_tx(*, restaurant, branch, lines, source, order_type, table, ta
     if redeem_points and customer is not None:
         from apps.customers.services import redeem_points as _redeem
 
-        order.loyalty_points_redeemed = int(redeem_points)
-        order.loyalty_discount = _redeem(order, customer, int(redeem_points))
+        pts = _int(redeem_points)
+        if pts is None or pts < 0:
+            raise BusinessError("Invalid loyalty points.")
+        if pts > 0:
+            order.loyalty_points_redeemed = pts
+            order.loyalty_discount = _redeem(order, customer, pts)
     recalculate_order(order)
     deduct_inventory(items, user=created_by)
 
@@ -385,7 +393,8 @@ def set_manual_discount(order, amount, reason, *, actor):
 
     from .editing import record_edit
 
-    amount = money(Decimal(amount))
+    amount = money(amount)
+    reason = (reason or "").strip()
     if amount < 0:
         raise BusinessError("Discount cannot be negative.")
     with transaction.atomic():
@@ -402,7 +411,8 @@ def set_manual_discount(order, amount, reason, *, actor):
         order.version += 1
         order.save()
         adj = FinancialAdjustment.objects.create(restaurant=order.restaurant, order=order, kind="discount",
-                                                 amount=order.total - old_total, reason=reason or "Manual discount",
+                                                 amount=order.total - old_total,
+                                                 reason=(reason or "Manual discount")[:255],
                                                  status="approved", created_by=actor, approved_by=actor,
                                                  resolved_at=timezone.now())
         record_edit(order, None, "discount", {"manual_discount": str(old_total)}, {"manual_discount": str(amount)},

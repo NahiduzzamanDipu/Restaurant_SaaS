@@ -273,10 +273,15 @@ def ordering_cart(request, kind, key):
     if act == "add":
         from apps.ordering.services.pricing import quote_line
 
-        line = {"key": p.get("key") or uuid.uuid4().hex[:10], "item_id": int(p.get("item_id") or 0),
+        try:
+            item_id = int(p.get("item_id") or 0)
+            qty = max(1, min(50, int(p.get("quantity") or 1)))
+        except (TypeError, ValueError):
+            return _err(request, "Invalid item or quantity.")
+        line = {"key": p.get("key") or uuid.uuid4().hex[:10], "item_id": item_id,
                 "variation_id": p.get("variation_id") or None,
                 "addon_ids": [int(a) for a in p.getlist("addon_ids") if a.isdigit()],
-                "quantity": max(1, min(50, int(p.get("quantity") or 1))), "notes": p.get("notes", "")[:255]}
+                "quantity": qty, "notes": p.get("notes", "")[:255]}
         try:  # validate now so the customer gets instant feedback
             q = quote_line(ctx.restaurant, ctx.branch, item_id=line["item_id"], variation_id=line["variation_id"],
                            addon_ids=line["addon_ids"], quantity=line["quantity"], notes=line["notes"])
@@ -344,6 +349,12 @@ def ordering_place(request, kind, key):
     phone = (p.get("phone") or (customer.phone if customer else "")).strip()
     name = (p.get("name") or (customer.name if customer else "")).strip()
     try:
+        redeem_pts = 0
+        if p.get("redeem") and customer and request.session.get(f"customer:{ctx.restaurant.pk}") == customer.pk:
+            try:
+                redeem_pts = int(p["redeem"])
+            except (TypeError, ValueError):
+                raise BusinessError("Invalid loyalty points.")
         if phone and customer is None:
             from apps.customers.services import get_or_create_customer
 
@@ -360,8 +371,7 @@ def ordering_place(request, kind, key):
                     order_type=Order.Type.DINE_IN, table=ctx.table, table_session=ctx.session, customer=customer,
                     customer_name=name, customer_phone=phone, notes=cart.get("notes", ""),
                     coupon_code=cart.get("coupon") or None, idempotency_key=p.get("idem") or None, device_key=dk,
-                    redeem_points=int(p.get("redeem") or 0) if customer and request.session.get(
-                        f"customer:{ctx.restaurant.pk}") == customer.pk else 0)
+                    redeem_points=redeem_pts)
         else:
             order_type = cart.get("order_type") or "takeaway"
             if not phone or not name:
@@ -385,8 +395,7 @@ def ordering_place(request, kind, key):
                 notes=cart.get("notes", ""), coupon_code=cart.get("coupon") or None,
                 idempotency_key=p.get("idem") or None, device_key=dk, delivery_address=p.get("address", ""),
                 delivery_fee=rs.delivery_base_fee if order_type == "delivery" else 0, pickup_time=pickup,
-                redeem_points=int(p.get("redeem") or 0) if customer and request.session.get(
-                    f"customer:{ctx.restaurant.pk}") == customer.pk else 0)
+                redeem_points=redeem_pts)
     except BusinessError as e:
         return _err(request, e.message) or redirect(ctx.url("checkout"))
     save_cart(request, ctx, {"lines": [], "notes": "", "coupon": ""})
@@ -509,7 +518,11 @@ def track_item_update(request, token, item_id):
     try:
         order = _owned(request, token)
         p = request.POST
-        editing.update_item(order, item_id, quantity=int(p.get("quantity") or 1),
+        try:
+            qty = int(p.get("quantity") or 1)
+        except (TypeError, ValueError):
+            raise BusinessError("Invalid quantity.")
+        editing.update_item(order, item_id, quantity=qty,
                             variation_id=p.get("variation_id") or None,
                             addon_ids=[int(a) for a in p.getlist("addon_ids") if a.isdigit()],
                             notes=p.get("notes", ""), actor_type="customer", reason=p.get("reason", ""))

@@ -1,7 +1,7 @@
 """Stock movements. Every change goes through ``_move`` which row-locks the BranchStock
 and writes an immutable StockTransaction with the resulting balance."""
 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.utils import timezone
@@ -9,6 +9,18 @@ from django.utils import timezone
 from apps.core.exceptions import BusinessError
 
 from .models import BranchStock, PurchaseOrder, RecipeLine, StockBatch, StockTransaction, SupplierPayment
+
+
+def _decimal(value, label="Quantity") -> Decimal:
+    if isinstance(value, bool):
+        raise BusinessError(f"Invalid {label.lower()}.")
+    try:
+        d = value if isinstance(value, Decimal) else Decimal(str(value).strip())
+    except (InvalidOperation, ValueError, AttributeError):
+        raise BusinessError(f"Invalid {label.lower()}.")
+    if not d.is_finite():
+        raise BusinessError(f"Invalid {label.lower()}.")
+    return d
 
 
 def _locked_stock(branch, ingredient):
@@ -99,25 +111,37 @@ def restore_for_order_item(order_item, user=None, reason="Order item cancelled")
 def manual_movement(branch, ingredient, quantity, kind, user, note="", unit_cost=None, batch_no="", expiry=None):
     if ingredient.restaurant_id != branch.restaurant_id:
         raise BusinessError("Ingredient does not belong to this restaurant.")
-    quantity = Decimal(quantity)
+    quantity = _decimal(quantity)
     if kind in (StockTransaction.Kind.STOCK_OUT, StockTransaction.Kind.WASTE):
+        if quantity == 0:
+            raise BusinessError("Quantity must be greater than zero.")
         quantity = -abs(quantity)
     elif kind in (StockTransaction.Kind.STOCK_IN,):
+        if quantity == 0:
+            raise BusinessError("Quantity must be greater than zero.")
         quantity = abs(quantity)
+    if unit_cost is not None:
+        unit_cost = _decimal(unit_cost, "Unit cost")
+        if unit_cost < 0:
+            raise BusinessError("Unit cost cannot be negative.")
     with transaction.atomic():
-        tx = _move(branch, ingredient, quantity, kind, user=user, note=note, unit_cost=unit_cost,
+        tx = _move(branch, ingredient, quantity, kind, user=user, note=note or "", unit_cost=unit_cost,
                    allow_negative=kind != StockTransaction.Kind.WASTE)
         if quantity > 0 and (batch_no or expiry):
             StockBatch.objects.create(restaurant_id=branch.restaurant_id, branch=branch, ingredient=ingredient,
-                                      batch_no=batch_no, quantity=quantity, remaining=quantity, expiry_date=expiry)
+                                      batch_no=(batch_no or "")[:60], quantity=quantity, remaining=quantity,
+                                      expiry_date=expiry)
     return tx
 
 
 def set_stock_level(branch, ingredient, counted, user, note="Stock count"):
+    counted_qty = _decimal(counted, "Counted stock")
+    if counted_qty < 0:
+        raise BusinessError("Stock count cannot be negative.")
     stock = BranchStock.objects.filter(branch=branch, ingredient=ingredient).first()
     current = stock.quantity if stock else Decimal("0")
-    return _move(branch, ingredient, Decimal(counted) - current, StockTransaction.Kind.ADJUSTMENT, user=user,
-                 note=note)
+    return _move(branch, ingredient, counted_qty - current, StockTransaction.Kind.ADJUSTMENT, user=user,
+                 note=note or "Stock count")
 
 
 def next_po_number(restaurant):
@@ -138,8 +162,11 @@ def receive_purchase_order(po, quantities: dict, user, expiry_dates: dict | None
         raise BusinessError("This purchase order is already closed.")
     received_any = False
     for item in po.items.select_related("ingredient"):
-        qty = Decimal(str(quantities.get(item.pk) or "0"))
-        if qty <= 0:
+        raw_qty = quantities.get(item.pk)
+        qty = _decimal(raw_qty) if raw_qty not in (None, "") else Decimal("0")
+        if qty < 0:
+            raise BusinessError("Received quantity cannot be negative.")
+        if qty == 0:
             continue
         if qty > item.outstanding:
             raise BusinessError(f"Cannot receive more {item.ingredient.name} than ordered "
@@ -166,7 +193,7 @@ def receive_purchase_order(po, quantities: dict, user, expiry_dates: dict | None
 @transaction.atomic
 def pay_supplier(po, amount, method, reference, user):
     po = PurchaseOrder.objects.select_for_update().get(pk=po.pk)
-    amount = Decimal(amount)
+    amount = _decimal(amount, "Amount")
     if amount <= 0:
         raise BusinessError("Amount must be positive.")
     if amount > po.due:

@@ -49,7 +49,7 @@ def _lock(order):
 def _record(order, frm, to, actor=None, actor_type="staff", note="", item=None):
     OrderStatusHistory.objects.create(order=order, order_item=item, from_status=frm, to_status=to,
                                       actor=actor if actor_type == "staff" else None, actor_type=actor_type,
-                                      note=note[:255])
+                                      note=(note or "")[:255])
 
 
 def transition(order, to, *, actor=None, actor_type="staff", note="", force=False):
@@ -145,6 +145,7 @@ def reject_order(order, *, actor, reason=""):
 
     from .orders import release_menu_stock
 
+    reason = (reason or "").strip()
     with transaction.atomic():
         order = _lock(order)
         if order.status not in (S.PENDING, S.SUBMITTED, S.CONFIRMED, S.ACCEPTED):
@@ -174,6 +175,7 @@ def cancel_order(order, *, actor=None, actor_type="staff", reason="", allow_star
 
     from .orders import release_menu_stock
 
+    reason = (reason or "").strip()
     with transaction.atomic():
         order = _lock(order)
         if order.is_closed:
@@ -219,6 +221,7 @@ def set_item_status(item, to, *, actor=None, actor_type="staff", reason=""):
 
     from .orders import release_menu_stock
 
+    reason = (reason or "").strip()
     with transaction.atomic():
         order = _lock(item.order)
         item = OrderItem.objects.select_for_update().get(pk=item.pk, order=order)

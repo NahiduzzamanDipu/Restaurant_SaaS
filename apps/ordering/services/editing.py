@@ -81,7 +81,7 @@ def _financial_adjustment(order, old_total, actor, actor_type, reason):
         status = (FinancialAdjustment.Status.PENDING if rs.require_approval_for_paid_edits and actor_type != "staff"
                   else FinancialAdjustment.Status.APPROVED)
     return FinancialAdjustment.objects.create(
-        restaurant=order.restaurant, order=order, kind=kind, amount=delta, reason=reason[:255], status=status,
+        restaurant=order.restaurant, order=order, kind=kind, amount=delta, reason=(reason or "")[:255], status=status,
         created_by=actor if actor_type == "staff" else None,
         approved_by=actor if status == FinancialAdjustment.Status.APPROVED and actor_type == "staff" else None,
         resolved_at=timezone.now() if status == FinancialAdjustment.Status.APPROVED else None,
@@ -127,7 +127,15 @@ def update_item(order, item_id, *, quantity=None, variation_id=None, addon_ids=N
             raise BusinessError("This menu item no longer exists; remove it instead.")
         old = item.snapshot()
         old_total, old_qty = order.total, item.quantity
-        new_qty = item.quantity if quantity is None else int(quantity)
+        if quantity is None:
+            new_qty = item.quantity
+        elif isinstance(quantity, bool):
+            raise BusinessError("Invalid quantity.")
+        else:
+            try:
+                new_qty = int(quantity)
+            except (TypeError, ValueError):
+                raise BusinessError("Invalid quantity.")
         addon_ids = [a.addon_id for a in item.addons.all() if a.addon_id] if addon_ids is None else addon_ids
         variation_id = item.variation_id if variation_id is None else variation_id
         q = quote_line(order.restaurant, order.branch, item_id=item.menu_item_id, variation_id=variation_id,
@@ -255,10 +263,20 @@ def request_change(order, *, item_id=None, kind=OrderChangeRequest.Kind.MODIFY, 
         if OrderChangeRequest.objects.filter(order=order, order_item=item,
                                              status=OrderChangeRequest.Status.PENDING).exists():
             raise BusinessError("A request for this item is already waiting for the restaurant.")
+        message = (message or "").strip()
+        if quantity is not None:
+            if isinstance(quantity, bool):
+                raise BusinessError("Invalid quantity.")
+            try:
+                quantity = int(quantity)
+            except (TypeError, ValueError):
+                raise BusinessError("Invalid quantity.")
+            if quantity < 1 or quantity > 50:
+                raise BusinessError("Quantity must be between 1 and 50.")
         if kind == OrderChangeRequest.Kind.MODIFY and not (message or quantity):
             raise BusinessError("Describe the change you need.")
         cr = OrderChangeRequest.objects.create(order=order, order_item=item, kind=kind,
-                                               requested_quantity=quantity or None, message=(message or "")[:255])
+                                               requested_quantity=quantity or None, message=message[:255])
     publish("change_request.created", restaurant_id=order.restaurant_id, branch_id=order.branch_id, order=order,
             data={"request_id": cr.pk, "item_id": item.pk if item else None,
                   "message": "Change request sent to the restaurant"})

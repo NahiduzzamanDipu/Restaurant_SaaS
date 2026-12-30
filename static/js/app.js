@@ -30,9 +30,13 @@
 
   // CSRF for every HTMX request
   document.addEventListener("htmx:configRequest", function (e) {
-    var m = document.cookie.match(/csrftoken=([^;]+)/);
+    var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
     var meta = document.querySelector("meta[name=csrf-token]");
-    var token = (meta && meta.content) || (m && m[1]);
+    var cookieToken = "";
+    if (m && m[1]) {
+      try { cookieToken = decodeURIComponent(m[1]); } catch (err) { cookieToken = m[1]; }
+    }
+    var token = (meta && meta.content) || cookieToken;
     if (token) e.detail.headers["X-CSRFToken"] = token;
   });
 
@@ -61,7 +65,8 @@
   // Emits DOM event "rt" (detail = payload) on document.body; HTMX regions use hx-trigger="rt from:body".
   function RealtimeClient(url, pollMs) {
     this.url = url; this.pollMs = pollMs || 15000; this.seen = new Set(); this.retry = 0;
-    this.lastEventAt = new Date().toISOString(); this.pollTimer = null; this.connect();
+    this.lastEventAt = new Date().toISOString(); this.pollTimer = null; this.reconnectTimer = null;
+    this.ping = null; this.ws = null; this.connect();
   }
   RealtimeClient.prototype.setStatus = function (on) {
     document.querySelectorAll("[data-rt-status]").forEach(function (el) {
@@ -72,10 +77,13 @@
   };
   RealtimeClient.prototype.connect = function () {
     var self = this, proto = location.protocol === "https:" ? "wss://" : "ws://";
+    if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
+    if (this.ws && (this.ws.readyState === 0 || this.ws.readyState === 1)) return;
     try { this.ws = new WebSocket(proto + location.host + this.url); } catch (e) { return this.fallback(); }
     this.ws.onopen = function () {
       self.retry = 0; self.setStatus(true); self.stopPolling();
       self.ws.send(JSON.stringify({ type: "catchup", since: self.lastEventAt }));
+      clearInterval(self.ping);
       self.ping = setInterval(function () { try { self.ws.send('{"type":"ping"}'); } catch (e) {} }, 25000);
     };
     this.ws.onmessage = function (m) {
@@ -89,9 +97,11 @@
       document.body.dispatchEvent(new CustomEvent("rt:" + data.type, { detail: data }));
     };
     this.ws.onclose = function () {
-      clearInterval(self.ping); self.setStatus(false); self.fallback();
-      var delay = Math.min(30000, 1000 * Math.pow(2, self.retry++)) + Math.random() * 500;
-      setTimeout(function () { self.connect(); }, delay);
+      clearInterval(self.ping); self.ping = null; self.setStatus(false); self.fallback();
+      if (!self.reconnectTimer) {
+        var delay = Math.min(30000, 1000 * Math.pow(2, self.retry++)) + Math.random() * 500;
+        self.reconnectTimer = setTimeout(function () { self.reconnectTimer = null; self.connect(); }, delay);
+      }
     };
     this.ws.onerror = function () { try { self.ws.close(); } catch (e) {} };
   };
@@ -115,7 +125,11 @@
     if (d.type === "notification" && d.data) {
       toast(d.data.title + (d.data.body ? " · " + d.data.body : ""), d.data.level === "danger" ? "error" : d.data.level);
       var counter = document.querySelector("[data-notif-count]");
-      if (counter) { counter.textContent = (parseInt(counter.textContent || "0", 10) + 1); counter.hidden = false; }
+      if (counter) {
+        var cur = parseInt(counter.textContent || "0", 10);
+        counter.textContent = (isNaN(cur) ? 0 : cur) + 1;
+        counter.hidden = false;
+      }
     }
     if ((d.type === "order.created" || d.type === "service.request") && document.body.dataset.sound !== "off") beep();
   });
@@ -124,12 +138,16 @@
   function tick() {
     var now = Date.now();
     document.querySelectorAll("[data-since]").forEach(function (el) {
-      var s = Math.max(0, Math.floor((now - Date.parse(el.dataset.since)) / 1000));
+      var sinceMs = Date.parse(el.dataset.since);
+      if (isNaN(sinceMs)) return;
+      var s = Math.max(0, Math.floor((now - sinceMs) / 1000));
       var m = Math.floor(s / 60), sec = s % 60;
       el.textContent = (m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + ":" + String(sec).padStart(2, "0"));
-      var warn = parseInt(el.dataset.warn || "0", 10), late = parseInt(el.dataset.late || "0", 10);
-      el.classList.toggle("warn", warn && m >= warn && !(late && m >= late));
-      el.classList.toggle("late", late && m >= late);
+      var warn = parseInt(el.dataset.warn || "0", 10) || 0, late = parseInt(el.dataset.late || "0", 10) || 0;
+      var isLate = late > 0 && m >= late;
+      var isWarn = warn > 0 && m >= warn && !isLate;
+      el.classList.toggle("warn", isWarn);
+      el.classList.toggle("late", isLate);
     });
   }
   setInterval(tick, 1000);

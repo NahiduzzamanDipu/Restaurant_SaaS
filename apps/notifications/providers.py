@@ -23,7 +23,9 @@ class ProviderError(Exception):
 
 
 def normalize_bd_phone(phone: str) -> str:
-    digits = "".join(c for c in phone if c.isdigit())
+    digits = "".join(c for c in (phone or "") if c.isdigit())
+    if digits.startswith("00880"):
+        digits = digits[2:]
     if digits.startswith("880"):
         return digits
     if digits.startswith("0") and len(digits) == 11:
@@ -45,6 +47,8 @@ class BulkSMSBDProvider:
     name = "bulksmsbd"
 
     def __init__(self, api_key, sender_id, api_url=None, timeout=10):
+        api_key = (api_key or "").strip()
+        sender_id = (sender_id or "").strip()
         if not api_key or not sender_id:
             raise ProviderError("BulkSMSBD api_key and sender_id are required")
         self.api_key = api_key
@@ -65,6 +69,8 @@ class BulkSMSBDProvider:
             return False, f"network error: {exc}"
         try:
             parsed = json.loads(body)
+            if not isinstance(parsed, dict):
+                return False, body[:500]
             code = int(parsed.get("response_code", 0))
         except (ValueError, TypeError):
             return False, body[:500]
@@ -72,8 +78,11 @@ class BulkSMSBDProvider:
 
     def balance(self):
         url = self.api_url.replace("smsapi", "getBalanceApi") + "?" + urllib.parse.urlencode({"api_key": self.api_key})
-        with urllib.request.urlopen(url, timeout=self.timeout) as resp:  # noqa: S310
-            return resp.read().decode(errors="replace")
+        try:
+            with urllib.request.urlopen(url, timeout=self.timeout) as resp:  # noqa: S310
+                return resp.read().decode(errors="replace")
+        except Exception as exc:
+            return f"network error: {exc}"
 
 
 def get_sms_provider(restaurant=None):

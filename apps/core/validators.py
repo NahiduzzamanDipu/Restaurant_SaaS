@@ -10,7 +10,7 @@ image_extension_validator = FileExtensionValidator(ALLOWED_IMAGE_EXT)
 
 def validate_image_size(f):
     limit = settings.MAX_IMAGE_UPLOAD_MB * 1024 * 1024
-    if f and getattr(f, "size", 0) > limit:
+    if f and (getattr(f, "size", 0) or 0) > limit:
         raise ValidationError(f"Image must be smaller than {settings.MAX_IMAGE_UPLOAD_MB} MB.")
 
 
@@ -20,14 +20,15 @@ def validate_image_content(f):
         return
     from PIL import Image
 
+    pos = f.tell() if hasattr(f, "tell") else None
     try:
-        pos = f.tell() if hasattr(f, "tell") else None
         img = Image.open(f)
         img.verify()
-        if pos is not None:
-            f.seek(pos)
     except Exception as exc:
         raise ValidationError("Upload a valid image file.") from exc
+    finally:
+        if pos is not None and hasattr(f, "seek"):
+            f.seek(pos)
 
 
 IMAGE_VALIDATORS = [image_extension_validator, validate_image_size, validate_image_content]
@@ -43,7 +44,8 @@ class TenantUploadPath:
     def __call__(self, instance, filename):
         import uuid
 
-        ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "jpg"
+        name = filename or ""
+        ext = name.rsplit(".", 1)[-1].lower() if "." in name else "jpg"
         if ext not in ALLOWED_IMAGE_EXT:
             ext = "jpg"
         rid = getattr(instance, "restaurant_id", None) or "platform"

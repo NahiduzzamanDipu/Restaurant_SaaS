@@ -1,11 +1,14 @@
 import base64
 import hashlib
+import math
 import secrets
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
+
+from apps.core.exceptions import BusinessError
 
 TWO_PLACES = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -13,10 +16,19 @@ ZERO = Decimal("0.00")
 
 def money(value) -> Decimal:
     """Normalise any numeric to a 2dp Decimal (never float arithmetic)."""
-    if value is None:
+    if value is None or value == "":
         return ZERO
+    if isinstance(value, bool):
+        raise BusinessError("Invalid amount.")
+    if isinstance(value, float) and not math.isfinite(value):
+        raise BusinessError("Invalid amount.")
     if not isinstance(value, Decimal):
-        value = Decimal(str(value))
+        try:
+            value = Decimal(str(value).strip())
+        except (InvalidOperation, ValueError):
+            raise BusinessError("Invalid amount.")
+    if not value.is_finite():
+        raise BusinessError("Invalid amount.")
     return value.quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
 
 
@@ -40,14 +52,24 @@ def hash_value(value: str) -> str:
 def client_ip(request) -> str:
     xff = request.META.get("HTTP_X_FORWARDED_FOR")
     if xff:
-        return xff.split(",")[0].strip()
+        first = next((part.strip() for part in xff.split(",") if part.strip()), "")
+        if first:
+            return first
     return request.META.get("REMOTE_ADDR", "")
 
 
 def _parse_rate(rate: str):
-    count, period = rate.split("/")
-    seconds = {"s": 1, "m": 60, "h": 3600, "d": 86400}[period[0]]
-    return int(count), seconds
+    units = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+    try:
+        count_raw, period = rate.strip().split("/", 1)
+        count = int(count_raw)
+        key = period.strip().lower()[:1]
+        seconds = units[key]
+    except (AttributeError, ValueError, KeyError) as exc:
+        raise ValueError(f"Invalid rate limit specification: {rate!r}") from exc
+    if count <= 0:
+        raise ValueError(f"Rate limit count must be positive: {rate!r}")
+    return count, seconds
 
 
 def rate_limited(key: str, rate: str) -> bool:

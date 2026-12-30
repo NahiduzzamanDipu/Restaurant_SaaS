@@ -7,7 +7,7 @@
 import logging
 
 from django.db import IntegrityError, transaction
-from django.template import Context, Template
+from django.template import Context, Template, TemplateSyntaxError
 
 from .models import Notification, NotificationLog, NotificationTemplate
 
@@ -45,15 +45,19 @@ def render_template(restaurant, event, channel, context):
     else:
         body_src = DEFAULT_TEMPLATES.get((event, channel))
         subject_src = event.replace("_", " ").title()
-        if body_src is None:
-            return None, None
+    if not body_src:
+        return None, None
     ctx = Context(context, autoescape=False)
-    return Template(subject_src or "").render(ctx), Template(body_src).render(ctx)
+    try:
+        return Template(subject_src or "").render(ctx), Template(body_src).render(ctx)
+    except TemplateSyntaxError:
+        logger.warning("Invalid notification template syntax for event=%s channel=%s", event, channel)
+        return None, None
 
 
 def notify_staff(restaurant, *, event, title, body="", branch=None, link="", level="info", perm="", user=None):
-    n = Notification.objects.create(restaurant=restaurant, branch=branch, event=event, title=title[:150],
-                                    body=body[:500], link=link, level=level, required_perm=perm, user=user)
+    n = Notification.objects.create(restaurant=restaurant, branch=branch, event=event, title=(title or "")[:150],
+                                    body=(body or "")[:500], link=link, level=level, required_perm=perm, user=user)
     if branch is not None:
         from apps.ordering.events import publish
 
@@ -65,6 +69,7 @@ def notify_staff(restaurant, *, event, title, body="", branch=None, link="", lev
 
 def send_message(restaurant, *, event, channel, recipient, context, dedup_key=None, force=False):
     """Queue a customer/staff message. Returns the NotificationLog (or None when skipped)."""
+    recipient = (recipient or "").strip()
     if not recipient:
         return None
     if channel == "sms" and restaurant is not None and not force:

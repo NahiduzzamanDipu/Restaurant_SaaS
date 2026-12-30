@@ -125,8 +125,18 @@ def _safe_complete(order_id, user):
 
 def split_by_items_amount(order, item_ids):
     """Share of the order total attributable to the chosen items (discounts/tax/service pro-rated)."""
+    if isinstance(item_ids, (str, bytes)):
+        raise BusinessError("Invalid item selection.")
+    parsed_ids = set()
+    for raw in item_ids or ():
+        if isinstance(raw, bool):
+            raise BusinessError("Invalid item selection.")
+        try:
+            parsed_ids.add(int(raw))
+        except (TypeError, ValueError):
+            raise BusinessError("Invalid item selection.")
     items = [i for i in order.items.all() if i.status in LIVE_ITEM_STATUSES]
-    chosen = [i for i in items if i.pk in set(int(x) for x in item_ids)]
+    chosen = [i for i in items if i.pk in parsed_ids]
     if not chosen:
         raise BusinessError("Select at least one item.")
     gross_all = sum((i.unit_total * i.quantity for i in items), ZERO)
@@ -138,7 +148,12 @@ def split_by_items_amount(order, item_ids):
 
 
 def split_equal_amounts(order, ways):
-    ways = int(ways)
+    if isinstance(ways, bool):
+        raise BusinessError("Split between 2 and 20 people.")
+    try:
+        ways = int(ways)
+    except (TypeError, ValueError):
+        raise BusinessError("Split between 2 and 20 people.")
     if ways < 2 or ways > 20:
         raise BusinessError("Split between 2 and 20 people.")
     due = order.due_amount
@@ -180,6 +195,7 @@ def pay_session(session, *, method, amount, user, transaction_id=None, tendered=
 
 def request_refund(payment, *, amount, reason, user, can_approve=False):
     amount = money(amount)
+    reason = (reason or "").strip()
     if amount <= 0:
         raise BusinessError("Refund amount must be positive.")
     if not reason:
@@ -243,10 +259,13 @@ def approve_refund(refund, *, user, approve=True):
 
 # ------------------------------------------------------------------ cash drawer shifts
 def open_shift(user, branch, opening_cash):
+    opening = money(opening_cash or 0)
+    if opening < 0:
+        raise BusinessError("Opening cash cannot be negative.")
     if open_shift_for(user, branch):
         raise BusinessError("You already have an open shift.")
     return CashShift.objects.create(restaurant=branch.restaurant, branch=branch, user=user,
-                                    opening_cash=money(opening_cash or 0))
+                                    opening_cash=opening)
 
 
 def shift_summary(shift):
@@ -261,6 +280,8 @@ def shift_summary(shift):
 
 
 def cash_movement(shift, amount, direction, note=""):
+    if direction not in ("in", "out"):
+        raise BusinessError("Invalid cash drawer direction.")
     amount = money(amount)
     if amount <= 0:
         raise BusinessError("Amount must be positive.")
@@ -272,22 +293,26 @@ def cash_movement(shift, amount, direction, note=""):
             shift.cash_in += amount
         else:
             shift.cash_out += amount
-        shift.notes = (shift.notes + f" | {direction} {amount} {note}")[-255:]
+        shift.notes = (shift.notes + f" | {direction} {amount} {(note or '').strip()}")[-255:]
         shift.save()
     return shift
 
 
 def close_shift(shift, counted_cash, notes=""):
+    counted = money(counted_cash)
+    if counted < 0:
+        raise BusinessError("Counted cash cannot be negative.")
     with transaction.atomic():
         shift = CashShift.objects.select_for_update().get(pk=shift.pk)
         if shift.status != CashShift.Status.OPEN:
             raise BusinessError("Shift already closed.")
         summary = shift_summary(shift)
         shift.expected_cash = summary["expected_cash"]
-        shift.counted_cash = money(counted_cash)
+        shift.counted_cash = counted
         shift.difference = shift.counted_cash - shift.expected_cash
         shift.status = CashShift.Status.CLOSED
         shift.closed_at = timezone.now()
+        notes = (notes or "").strip()
         if notes:
             shift.notes = (shift.notes + " | " + notes)[-255:]
         shift.save()

@@ -55,6 +55,8 @@ def menu_queryset(restaurant):
 
 def quote_line(restaurant, branch, *, item_id=None, item=None, variation_id=None, addon_ids=(), quantity=1, notes="",
                promotions=None, check_availability=True):
+    if isinstance(quantity, bool):
+        raise BusinessError("Invalid quantity.")
     try:
         quantity = int(quantity)
     except (TypeError, ValueError):
@@ -96,7 +98,11 @@ def quote_line(restaurant, branch, *, item_id=None, item=None, variation_id=None
             valid[a.pk] = (a, g)
     chosen = []
     per_group = {g.pk: [] for g in groups}
+    if isinstance(addon_ids, (str, bytes)):
+        raise BusinessError("Invalid option selected.")
     for raw in dict.fromkeys(addon_ids or []):  # de-duplicate, keep order
+        if isinstance(raw, bool):
+            raise BusinessError("Invalid option selected.")
         try:
             aid = int(raw)
         except (TypeError, ValueError):
@@ -125,13 +131,15 @@ def quote_line(restaurant, branch, *, item_id=None, item=None, variation_id=None
 
 def compute_totals(*, gross, item_discount, rates, order_type, coupon=None, manual_discount=ZERO,
                    loyalty_discount=ZERO, delivery_fee=ZERO):
-    gross = money(gross)
-    item_discount = money(min(item_discount, gross))
+    gross = max(ZERO, money(gross))
+    item_discount = max(ZERO, money(min(item_discount, gross)))
     net_items = gross - item_discount
     c_disc = coupon_discount(coupon, net_items) if coupon else ZERO
-    other = money(min(Decimal(manual_discount) + Decimal(loyalty_discount), net_items - c_disc))
+    extra_disc = max(ZERO, money(manual_discount)) + max(ZERO, money(loyalty_discount))
+    other = money(min(extra_disc, max(ZERO, net_items - c_disc)))
     discount_total = item_discount + c_disc + other
     taxable = max(ZERO, gross - discount_total)
+    delivery_fee = max(ZERO, money(delivery_fee))
     vat_rate, tax_rate, sc_rate = Decimal(rates["vat"]), Decimal(rates["tax"]), Decimal(rates["sc"])
     sc_applies = order_type == "dine_in" or not rates.get("sc_dine_in_only", True)
     service_charge = pct(taxable, sc_rate) if sc_applies else ZERO
@@ -143,11 +151,11 @@ def compute_totals(*, gross, item_discount, rates, order_type, coupon=None, manu
             tax = portion - vat
         else:
             vat = tax = ZERO
-        total = taxable + service_charge + Decimal(delivery_fee)
+        total = taxable + service_charge + delivery_fee
     else:
         vat = pct(taxable, vat_rate)
         tax = pct(taxable, tax_rate)
-        total = taxable + service_charge + vat + tax + Decimal(delivery_fee)
+        total = taxable + service_charge + vat + tax + delivery_fee
     return {
         "subtotal": gross,
         "item_discount_total": item_discount,
@@ -156,7 +164,7 @@ def compute_totals(*, gross, item_discount, rates, order_type, coupon=None, manu
         "service_charge_total": service_charge,
         "vat_total": vat,
         "tax_total": tax,
-        "delivery_fee": money(delivery_fee),
+        "delivery_fee": delivery_fee,
         "total": money(total),
     }
 

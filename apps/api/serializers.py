@@ -71,7 +71,7 @@ class MenuItemSerializer(serializers.ModelSerializer):
 
 class AvailabilitySerializer(serializers.Serializer):
     availability = serializers.ChoiceField(choices=MenuItem.Availability.choices)
-    stock_qty = serializers.IntegerField(required=False, allow_null=True)
+    stock_qty = serializers.IntegerField(required=False, allow_null=True, min_value=0)
 
 
 class TableSerializer(serializers.ModelSerializer):

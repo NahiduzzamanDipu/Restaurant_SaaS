@@ -6,6 +6,7 @@ from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.notifications.models import Notification
@@ -70,11 +71,14 @@ def _staff_activity(restaurant):
 @require_POST
 @staff_required()
 def switch_branch(request):
-    bid = int(request.POST.get("branch_id") or 0)
-    if any(b.pk == bid for b in request.branches):
+    try:
+        bid = int(request.POST.get("branch_id") or 0)
+    except (TypeError, ValueError):
+        bid = 0
+    if bid and any(b.pk == bid for b in request.branches):
         request.session["active_branch_id"] = bid
-    nxt = request.POST.get("next") or reverse("dashboard:home")
-    if not nxt.startswith("/"):
+    nxt = request.POST.get("next") or ""
+    if not nxt or not url_has_allowed_host_and_scheme(nxt, {request.get_host()}, request.is_secure()):
         nxt = reverse("dashboard:home")
     return redirect(nxt)
 
