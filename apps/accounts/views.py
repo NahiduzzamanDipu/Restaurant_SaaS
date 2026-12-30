@@ -126,8 +126,11 @@ def account(request):
 @login_required
 @require_POST
 def switch_restaurant(request):
-    rid = int(request.POST.get("restaurant_id") or 0)
-    if StaffMembership.objects.filter(user=request.user, restaurant_id=rid, is_active=True).exists():
+    try:
+        rid = int(request.POST.get("restaurant_id") or 0)
+    except (TypeError, ValueError):
+        rid = 0
+    if rid and StaffMembership.objects.filter(user=request.user, restaurant_id=rid, is_active=True).exists():
         request.session["active_restaurant_id"] = rid
         request.session.pop("active_branch_id", None)
     return redirect("accounts:post_login")

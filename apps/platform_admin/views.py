@@ -13,6 +13,7 @@ from django.db.models import Count, Q, Sum
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.audit.models import AuditLog
@@ -158,20 +159,32 @@ def restaurant_action(request, pk, name):
             if sub is None:
                 sub = subs.start_trial(r, plan)
             sub.plan = plan
-            sub.status = request.POST.get("status") or sub.status
+            req_status = request.POST.get("status")
+            if req_status:
+                if req_status not in Subscription.Status.values:
+                    raise BusinessError("Invalid subscription status.")
+                sub.status = req_status
             if request.POST.get("extend_days"):
+                days = int(request.POST["extend_days"])
+                if days <= 0 or days > 3650:
+                    raise BusinessError("Extend days must be between 1 and 3650.")
                 base = max(sub.current_period_end or timezone.now(), timezone.now())
-                sub.current_period_end = base + timedelta(days=int(request.POST["extend_days"]))
+                sub.current_period_end = base + timedelta(days=days)
                 if sub.status == "trial":
                     sub.trial_ends_at = sub.current_period_end
             limits = {}
             for k in ("branch_limit", "staff_limit", "table_limit", "menu_item_limit"):
                 if request.POST.get(k):
-                    limits[k] = int(request.POST[k])
+                    val = int(request.POST[k])
+                    if val < 0:
+                        raise BusinessError(f"{k} cannot be negative.")
+                    limits[k] = val
             if limits:
                 sub.custom_limits = {**(sub.custom_limits or {}), **limits}
             sub.save()
         elif name == "invoice":
+            if sub is None:
+                raise BusinessError("Restaurant has no subscription yet.")
             subs.create_invoice(sub)
         else:
             raise BusinessError("Unknown action.")
@@ -223,8 +236,14 @@ def invoice_action(request, pk, name):
         inv.status = "void"
         inv.save(update_fields=["status"])
         messages.success(request, "Invoice voided.")
+    else:
+        messages.error(request, "Unknown invoice action.")
+        return redirect("platform:invoices")
     audit(f"platform.invoice.{name}", request=request, restaurant=inv.restaurant, obj=inv)
-    return redirect(request.POST.get("next") or "platform:invoices")
+    nxt = request.POST.get("next")
+    if nxt and url_has_allowed_host_and_scheme(nxt, {request.get_host()}, request.is_secure()):
+        return redirect(nxt)
+    return redirect("platform:invoices")
 
 
 @superuser_required
