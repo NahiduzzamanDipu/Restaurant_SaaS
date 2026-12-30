@@ -17,11 +17,16 @@ class BaseGateway:
 
     def __init__(self, integration):
         self.integration = integration
-        self.creds = integration.credentials if integration else {}
-        self.config = integration.config if integration else {}
+        self.creds = (integration.credentials or {}) if integration else {}
+        self.config = (integration.config or {}) if integration else {}
 
     def missing(self):
-        return [k for k in self.required_credentials if not self.creds.get(k)]
+        missing = []
+        for k in self.required_credentials:
+            val = self.creds.get(k)
+            if val is None or (isinstance(val, str) and not val.strip()):
+                missing.append(k)
+        return missing
 
     def test(self):
         missing = self.missing()
@@ -60,6 +65,8 @@ GATEWAYS = {g.code: g for g in (BkashGateway, NagadGateway, SSLCommerzGateway, S
 
 
 def get_gateway(integration):
+    if integration is None:
+        raise GatewayNotConfigured("No integration configured")
     cls = GATEWAYS.get(integration.provider)
     if cls is None:
         raise GatewayNotConfigured(f"No adapter for {integration.provider}")
