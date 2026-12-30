@@ -147,7 +147,9 @@ def action(request, pk, name):
         st.set_priority(order, p.get("priority"), actor=u)
         msg = "Priority updated"
     elif name == "assign":
-        user = User.objects.filter(pk=p.get("user_id"), memberships__restaurant=request.restaurant).first()
+        uid = p.get("user_id", "")
+        user = User.objects.filter(pk=int(uid), memberships__restaurant=request.restaurant).first() if uid.isdigit() \
+            else None
         st.assign_staff(order, user, actor=u)
         msg = "Assignment updated"
     elif name == "discount":
@@ -162,8 +164,13 @@ def action(request, pk, name):
         editing.update_order_notes(order, p.get("notes", ""), actor=u, actor_type="staff")
         msg = "Notes saved"
     elif name == "delivery":
-        order.delivery_status = p.get("delivery_status", order.delivery_status)
-        drv = User.objects.filter(pk=p.get("driver_id"), memberships__restaurant=request.restaurant).first()
+        deliv = p.get("delivery_status", order.delivery_status)
+        if deliv not in Order.DeliveryStatus.values:
+            raise BusinessError("Invalid delivery status.")
+        order.delivery_status = deliv
+        did = p.get("driver_id", "")
+        drv = User.objects.filter(pk=int(did), memberships__restaurant=request.restaurant).first() if did.isdigit() \
+            else None
         order.driver = drv
         order.version += 1
         order.save(update_fields=["delivery_status", "driver", "version", "updated_at"])
@@ -192,7 +199,11 @@ def item_action(request, pk, item_id, name):
         if not m.has_perm("orders.manage"):
             raise BusinessError("Not allowed.")
         if name == "qty":
-            editing.update_item(order, item.pk, quantity=int(request.POST.get("quantity") or 1), actor=request.user,
+            try:
+                qty = int(request.POST.get("quantity") or 1)
+            except (TypeError, ValueError):
+                raise BusinessError("Invalid quantity.")
+            editing.update_item(order, item.pk, quantity=qty, actor=request.user,
                                 actor_type="staff", reason=request.POST.get("reason", "Staff edit"))
             msg = "Quantity updated"
         elif item.status in (ItemStatus.PENDING, ItemStatus.ACCEPTED):
